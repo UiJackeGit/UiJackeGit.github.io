@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UiJacke – bilder, video & AI-projekt</title>
+<meta name="description" content="Min portfolio med bilder, video och AI-projekt.">
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12151d; --line:#232837; --text:#e8ebf2; --muted:#8d94a8;
+    --accent:#5eead4; --accent2:#a78bfa; --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+
+  /* Nav */
+  nav{position:sticky;top:0;z-index:10;background:rgba(11,13,18,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+  .logo{font-weight:700;letter-spacing:.02em;text-decoration:none}
+  .logo span{color:var(--accent)}
+  .links{display:flex;gap:22px}
+  .links a{text-decoration:none;color:var(--muted);font-size:.95rem}
+  .links a:hover{color:var(--text)}
+
+  /* Hero */
+  header.hero{padding:96px 0 72px;position:relative;overflow:hidden}
+  header.hero::before{content:"";position:absolute;inset:-40% -10% auto auto;width:620px;height:620px;
+    background:radial-gradient(circle,rgba(167,139,250,.22),transparent 60%);pointer-events:none}
+  header.hero::after{content:"";position:absolute;left:-200px;bottom:-300px;width:600px;height:600px;
+    background:radial-gradient(circle,rgba(94,234,212,.14),transparent 60%);pointer-events:none}
+  .eyebrow{font:500 .8rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);letter-spacing:.12em;text-transform:uppercase}
+  h1{font-size:clamp(2.4rem,7vw,4.4rem);line-height:1.05;margin:18px 0 18px;letter-spacing:-.02em}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{color:var(--muted);font-size:1.15rem;max-width:560px}
+  .cta{display:flex;gap:12px;margin-top:32px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600;font-size:.95rem;border:1px solid var(--line)}
+  .btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .btn:hover{opacity:.85}
+
+  /* Sections */
+  section{padding:72px 0;border-top:1px solid var(--line)}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+  h2{font-size:1.9rem;letter-spacing:-.01em}
+  .head p{color:var(--muted)}
+  .num{font:500 .8rem ui-monospace,Menlo,monospace;color:var(--accent);margin-right:10px}
+
+  /* Gallery */
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+  .gallery figure{position:relative;aspect-ratio:4/3;border-radius:var(--radius);overflow:hidden;cursor:zoom-in;background:var(--panel);border:1px solid var(--line)}
+  .gallery img,.gallery .ph{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
+  .gallery figure:hover img,.gallery figure:hover .ph{transform:scale(1.04)}
+  .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:24px 12px 10px;font-size:.85rem;
+    background:linear-gradient(transparent,rgba(0,0,0,.75))}
+  .ph{display:grid;place-items:center;color:rgba(255,255,255,.5);font:500 .8rem ui-monospace,Menlo,monospace}
+
+  /* Video */
+  .videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+  .video{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  .video .frame{aspect-ratio:16/9;background:#000;display:grid;place-items:center;color:var(--muted)}
+  .video iframe,.video video{width:100%;height:100%;border:0;display:block}
+  .video .meta{padding:14px 16px}
+  .video h3{font-size:1.05rem}
+  .video p{color:var(--muted);font-size:.9rem}
+
+  /* AI projects */
+  .projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;display:flex;flex-direction:column;gap:12px;transition:border-color .2s,transform .2s}
+  .card:hover{border-color:#3a4157;transform:translateY(-2px)}
+  .card .icon{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-size:1.3rem;
+    background:linear-gradient(135deg,rgba(94,234,212,.18),rgba(167,139,250,.18));border:1px solid var(--line)}
+  .card h3{font-size:1.15rem}
+  .card p{color:var(--muted);font-size:.95rem;flex:1}
+  .tags{display:flex;gap:6px;flex-wrap:wrap}
+  .tag{font:500 .72rem ui-monospace,Menlo,monospace;padding:4px 8px;border-radius:6px;background:#1a1f2b;color:#b9c0d4}
+  .card .actions{display:flex;gap:14px;font-size:.9rem}
+  .card .actions a{color:var(--accent);text-decoration:none}
+  .card .actions a:hover{text-decoration:underline}
+
+  /* About */
+  .about{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+  .about p{color:var(--muted);margin-bottom:14px}
+  .contact a{display:block;padding:14px 0;border-bottom:1px solid var(--line);text-decoration:none}
+  .contact a:hover{color:var(--accent)}
+  footer{padding:36px 0;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}
+
+  /* Lightbox */
+  .lb{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:20px;cursor:zoom-out}
+  .lb.open{display:flex}
+  .lb img{max-width:100%;max-height:85vh;border-radius:8px}
+  .lb p{position:absolute;bottom:24px;left:0;right:0;text-align:center;color:#ccc}
+
+  @media (max-width:700px){
+    .links{gap:14px}.links a{font-size:.85rem}
+    header.hero{padding:64px 0 48px}
+    section{padding:52px 0}
+    .about{grid-template-columns:1fr}
+    .videos{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a href="#" class="logo" id="logo">UiJacke<span>.</span></a>
+    <div class="links">
+      <a href="#bilder">Bilder</a>
+      <a href="#video">Video</a>
+      <a href="#ai">AI</a>
+      <a href="#om">Om</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">Portfolio · Bilder · Video · AI</div>
+    <h1 id="title">Jag skapar med <em>kamera och kod.</em></h1>
+    <p class="lead" id="tagline">Här samlar jag mina bilder, videor och AI-experiment – allt på ett ställe.</p>
+    <div class="cta">
+      <a class="btn primary" href="#ai">Se AI-projekten</a>
+      <a class="btn" href="#bilder">Bläddra bland bilder</a>
+    </div>
+  </div>
+</header>
+
+<section id="bilder">
+  <div class="wrap">
+    <div class="head"><h2><span class="num">01</span>Bilder</h2><p>Klicka för att förstora</p></div>
+    <div class="gallery" id="gallery"></div>
+  </div>
+</section>
+
+<section id="video">
+  <div class="wrap">
+    <div class="head"><h2><span class="num">02</span>Video</h2><p>Kortfilmer, klipp och demos</p></div>
+    <div class="videos" id="videos"></div>
+  </div>
+</section>
+
+<section id="ai">
+  <div class="wrap">
+    <div class="head"><h2><span class="num">03</span>AI-projekt</h2><p>Experiment, verktyg och demos</p></div>
+    <div class="projects" id="projects"></div>
+  </div>
+</section>
+
+<section id="om">
+  <div class="wrap about">
+    <div>
+      <h2 style="margin-bottom:18px"><span class="num">04</span>Om mig</h2>
+      <p id="about">Skriv några rader om dig själv här – vad du gör, vad du är nyfiken på och vad du jobbar med just nu.</p>
+    </div>
+    <div class="contact" id="contact"></div>
+  </div>
+</section>
+
+<footer><div class="wrap">© <span id="year"></span> UiJacke · Byggd med GitHub Pages</div></footer>
+
+<div class="lb" id="lb"><img alt=""><p></p></div>
+
+<script>
+/* =========================================================
+   ✏️  REDIGERA HÄR – allt innehåll på sidan styrs härifrån.
+   Bilder: lägg filen i mappen "bilder/" och skriv t.ex. "bilder/solnedgang.jpg".
+   Video: klistra in en YouTube-länk, eller en egen .mp4 i mappen "video/".
+   ========================================================= */
+const SITE = {
+  bilder: [
+    { src: "", text: "Bild 1" },
+    { src: "", text: "Bild 2" },
+    { src: "", text: "Bild 3" },
+    { src: "", text: "Bild 4" },
+    { src: "", text: "Bild 5" },
+    { src: "", text: "Bild 6" },
+  ],
+  videor: [
+    { url: "", titel: "Min första video", text: "Kort beskrivning av videon." },
+    { url: "", titel: "Bakom kulisserna", text: "Kort beskrivning av videon." },
+  ],
+  aiProjekt: [
+    { ikon: "🤖", titel: "Chattbot", text: "En egen AI-assistent som svarar på frågor om ett ämne jag valt.",
+      taggar: ["LLM", "Python"], demo: "", kod: "" },
+    { ikon: "🎨", titel: "Bildgenerator", text: "Experiment med AI-genererade bilder och olika stilar.",
+      taggar: ["Bild-AI", "Kreativt"], demo: "", kod: "" },
+    { ikon: "📊", titel: "Dataanalys", text: "Skrapar och analyserar data automatiskt och visar resultatet.",
+      taggar: ["Data", "Python"], demo: "", kod: "https://github.com/UiJackeGit/ACME_DataScraping" },
+  ],
+  kontakt: [
+    { namn: "GitHub", url: "https://github.com/UiJackeGit" },
+    { namn: "E-post", url: "mailto:din@epost.se" },
+  ],
+};
+/* ========================================================= */
+
+const hues = [170, 260, 200, 300, 140, 230];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+$("gallery").innerHTML = SITE.bilder.map((b, i) => `
+  <figure data-i="${i}">
+    ${b.src ? `<img src="${esc(b.src)}" alt="${esc(b.text)}" loading="lazy">`
+            : `<div class="ph" style="background:linear-gradient(135deg,hsl(${hues[i%6]} 45% 22%),hsl(${(hues[i%6]+60)%360} 45% 12%))">din bild här</div>`}
+    <figcaption>${esc(b.text)}</figcaption>
+  </figure>`).join("");
+
+function videoEmbed(url) {
+  if (!url) return `<span>Lägg in en YouTube-länk</span>`;
+  const yt = url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);
+  if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allowfullscreen loading="lazy"></iframe>`;
+  const vm = url.match(/vimeo\.com\/(\d+)/);
+  if (vm) return `<iframe src="https://player.vimeo.com/video/${vm[1]}" allowfullscreen loading="lazy"></iframe>`;
+  return `<video src="${esc(url)}" controls preload="metadata"></video>`;
+}
+$("videos").innerHTML = SITE.videor.map(v => `
+  <div class="video"><div class="frame">${videoEmbed(v.url)}</div>
+  <div class="meta"><h3>${esc(v.titel)}</h3><p>${esc(v.text)}</p></div></div>`).join("");
+
+$("projects").innerHTML = SITE.aiProjekt.map(p => `
+  <article class="card">
+    <div class="icon">${p.ikon}</div>
+    <h3>${esc(p.titel)}</h3>
+    <p>${esc(p.text)}</p>
+    <div class="tags">${p.taggar.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+    <div class="actions">
+      ${p.demo ? `<a href="${esc(p.demo)}" target="_blank" rel="noopener">Testa demo →</a>` : ""}
+      ${p.kod ? `<a href="${esc(p.kod)}" target="_blank" rel="noopener">Se koden →</a>` : ""}
+      ${!p.demo && !p.kod ? `<span style="color:var(--muted)">Kommer snart</span>` : ""}
+    </div>
+  </article>`).join("");
+
+$("contact").innerHTML = SITE.kontakt.map(k =>
+  `<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.namn)} ↗</a>`).join("");
+$("year").textContent = new Date().getFullYear();
+
+// Lightbox
+const lb = $("lb");
+$("gallery").addEventListener("click", e => {
+  const f = e.target.closest("figure"); if (!f) return;
+  const b = SITE.bilder[f.dataset.i]; if (!b.src) return;
+  lb.querySelector("img").src = b.src; lb.querySelector("p").textContent = b.text;
+  lb.classList.add("open");
+});
+lb.addEventListener("click", () => lb.classList.remove("open"));
+document.addEventListener("keydown", e => { if (e.key === "Escape") lb.classList.remove("open"); });
+</script>
+</body>
+</html>
