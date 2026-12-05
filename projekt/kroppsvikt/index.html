@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1115">
+  <meta name="description" content="Calisthenics för hemmaträning – bara kroppen som vikt.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kroppsvikt">
+  <title>Kroppsvikt – Calisthenics hemma</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <span>Kroppsvikt</span>
+    </div>
+    <div id="topbarStat" class="topbar-stat"></div>
+  </header>
+
+  <main id="main">
+    <!-- PASS -->
+    <section id="view-pass" class="view active">
+      <div class="hero">
+        <p class="eyebrow" id="greeting">Hej!</p>
+        <h1>Dags att träna?</h1>
+        <p class="muted">Inga redskap. Bara du, golvet och kanske en stol.</p>
+      </div>
+
+      <div class="week" id="weekStrip"></div>
+
+      <div class="section-head">
+        <h2>Färdiga pass</h2>
+      </div>
+      <div id="workoutList" class="card-list"></div>
+
+      <div class="section-head">
+        <h2>Mina pass</h2>
+        <button class="btn-text" id="newWorkoutBtn">+ Skapa eget</button>
+      </div>
+      <div id="customList" class="card-list"></div>
+
+      <details class="tips">
+        <summary>Viktiga tips innan du börjar</summary>
+        <ul>
+          <li><b>Teknik före antal.</b> 5–10 rena reps är bättre än 20 slarviga.</li>
+          <li>Värm upp i 5 minuter – armcirklar, höftcirklar, lätta knäböj, axelrotationer.</li>
+          <li>2–3 set per övning, 8–15 reps (eller 15–40 sek för hållövningar). Vila 60–90 sek mellan set.</li>
+          <li>Träna 2–3 gånger i veckan med vilodagar emellan.</li>
+          <li>Muskelbränna är okej – <b>ledsmärta är det inte</b>. Sluta och justera om något gör ont.</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- ÖVNINGAR -->
+    <section id="view-ovningar" class="view">
+      <div class="hero small">
+        <h1>Övningar</h1>
+        <p class="muted">Tryck på en övning för instruktioner.</p>
+      </div>
+      <div id="catFilter" class="chips"></div>
+      <div id="exerciseList" class="card-list"></div>
+    </section>
+
+    <!-- HISTORIK -->
+    <section id="view-historik" class="view">
+      <div class="hero small">
+        <h1>Historik</h1>
+      </div>
+      <div id="stats" class="stats"></div>
+      <div id="historyList" class="card-list"></div>
+    </section>
+
+    <!-- INSTÄLLNINGAR -->
+    <section id="view-installningar" class="view">
+      <div class="hero small">
+        <h1>Inställningar</h1>
+      </div>
+      <div class="settings">
+        <div class="setting">
+          <div>
+            <div class="setting-title">Standardnivå</div>
+            <div class="muted small">Nivå I = 3 set, II = 4 set, III = 5 set</div>
+          </div>
+          <div class="seg" data-setting="level">
+            <button data-val="1">I</button><button data-val="2">II</button><button data-val="3">III</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="setting-title">Vila mellan set</div>
+            <div class="muted small">Sekunder</div>
+          </div>
+          <div class="seg" data-setting="rest">
+            <button data-val="60">60</button><button data-val="90">90</button><button data-val="120">120</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="setting-title">Upplägg</div>
+            <div class="muted small">Cirkel: alla övningar i rad, sedan vila. Set för set: klart med en övning innan nästa.</div>
+          </div>
+          <div class="seg" data-setting="mode">
+            <button data-val="circuit">Cirkel</button><button data-val="straight">Set för set</button>
+          </div>
+        </div>
+        <div class="setting">
+          <div>
+            <div class="setting-title">Ljud &amp; vibration</div>
+            <div class="muted small">Pip vid nedräkning</div>
+          </div>
+          <div class="seg" data-setting="sound">
+            <button data-val="on">På</button><button data-val="off">Av</button>
+          </div>
+        </div>
+        <button class="btn danger block" id="clearHistory">Rensa historik</button>
+        <p class="muted small center">All data sparas bara i den här webbläsaren.</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-view="pass"><span class="ti">🏋️</span>Pass</button>
+    <button class="tab" data-view="ovningar"><span class="ti">📖</span>Övningar</button>
+    <button class="tab" data-view="historik"><span class="ti">📅</span>Historik</button>
+    <button class="tab" data-view="installningar"><span class="ti">⚙️</span>Inställningar</button>
+  </nav>
+
+  <!-- Bottom sheet -->
+  <div id="sheet" class="sheet" aria-hidden="true">
+    <div class="sheet-backdrop" data-close></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true">
+      <div class="sheet-grip"></div>
+      <button class="sheet-x" data-close aria-label="Stäng">✕</button>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Träningsspelare -->
+  <div id="player" class="player" aria-hidden="true">
+    <div class="player-top">
+      <button class="icon-btn" id="plClose" aria-label="Avsluta">✕</button>
+      <div class="pl-meta" id="plMeta"></div>
+      <button class="icon-btn" id="plInfo" aria-label="Instruktioner">ⓘ</button>
+    </div>
+    <div class="pl-progress"><div id="plBar"></div></div>
+    <div class="pl-body" id="plBody"></div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="figures.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
