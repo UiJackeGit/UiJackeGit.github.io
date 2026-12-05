@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculator</title>
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#e9edf0; --body:#f7f9fa; --screen:#1f2a30; --screen-text:#f2f6f7; --screen-dim:#8fa2ab;
+  --key:#ffffff; --key-text:#1d2a30; --key-edge:#c9d2d7;
+  --op:#dbe6ea; --op-text:#14323d;
+  --eq:#0f6b7a; --eq-text:#ffffff; --eq-edge:#0a4f5b;
+  --clr:#f3dcd6; --clr-text:#7a2a1a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12181b; --body:#1b2327; --screen:#0d1215; --screen-text:#f2f6f7; --screen-dim:#7d9199;
+    --key:#26323a; --key-text:#eaf1f3; --key-edge:#0e1417;
+    --op:#31434d; --op-text:#d4e8ee;
+    --eq:#2aa3b5; --eq-text:#06222a; --eq-edge:#16707e;
+    --clr:#4a2d28; --clr-text:#ffd2c7;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12181b; --body:#1b2327; --screen:#0d1215; --screen-text:#f2f6f7; --screen-dim:#7d9199;
+  --key:#26323a; --key-text:#eaf1f3; --key-edge:#0e1417;
+  --op:#31434d; --op-text:#d4e8ee;
+  --eq:#2aa3b5; --eq-text:#06222a; --eq-edge:#16707e;
+  --clr:#4a2d28; --clr-text:#ffd2c7;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);display:grid;place-items:center;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--key-text)}
+.back{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:16px;color:var(--key-text);opacity:.7;text-decoration:none;font-size:15px}
+.back:hover{opacity:1}
+.calc{width:min(340px,92vw);background:var(--body);border-radius:22px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.screen{background:var(--screen);border-radius:14px;padding:14px 16px;min-height:96px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;margin-bottom:16px;overflow:hidden}
+.expr{color:var(--screen-dim);font-size:15px;min-height:20px;max-width:100%;overflow-x:auto;white-space:nowrap}
+.value{color:var(--screen-text);font-size:44px;font-weight:600;line-height:1.15;max-width:100%;overflow-x:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{font:inherit;font-size:22px;font-weight:500;height:58px;border:0;border-radius:12px;background:var(--key);color:var(--key-text);box-shadow:0 3px 0 var(--key-edge);cursor:pointer;transition:transform .06s,box-shadow .06s}
+button:active{transform:translateY(3px);box-shadow:0 0 0 var(--key-edge)}
+button:focus-visible{outline:3px solid var(--eq);outline-offset:2px}
+button.op{background:var(--op);color:var(--op-text)}
+button.clr{background:var(--clr);color:var(--clr-text)}
+button.eq{background:var(--eq);color:var(--eq-text);box-shadow:0 3px 0 var(--eq-edge)}
+button.eq:active{box-shadow:0 0 0 var(--eq-edge)}
+button.zero{grid-column:span 2}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<a class="back" href="/#ai">← Tillbaka</a>
+<main class="calc" aria-label="Calculator">
+  <div class="screen" aria-live="polite">
+    <div class="expr" id="expr"></div>
+    <div class="value" id="value">0</div>
+  </div>
+  <div class="keys">
+    <button class="clr" data-k="C">C</button>
+    <button class="op" data-k="±">±</button>
+    <button class="op" data-k="%">%</button>
+    <button class="op" data-k="÷">÷</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button class="op" data-k="×">×</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button class="op" data-k="−">−</button>
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button class="op" data-k="+">+</button>
+    <button class="zero" data-k="0">0</button>
+    <button data-k=".">.</button>
+    <button class="eq" data-k="=">=</button>
+  </div>
+</main>
+<script>
+(function(){
+  var cur="0", prev=null, op=null, fresh=false;
+  var vEl=document.getElementById("value"), eEl=document.getElementById("expr");
+
+  function fmt(s){
+    if(s==="Error") return s;
+    var neg=s[0]==="-"; if(neg) s=s.slice(1);
+    var p=s.split("."); p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,",");
+    return (neg?"-":"")+p.join(".");
+  }
+  function num(n){
+    if(!isFinite(n)) return "Error";
+    var r=parseFloat(n.toPrecision(12));
+    return String(r);
+  }
+  function calc(a,b,o){
+    a=parseFloat(a); b=parseFloat(b);
+    if(o==="+") return a+b;
+    if(o==="−") return a-b;
+    if(o==="×") return a*b;
+    if(o==="÷") return b===0?Infinity:a/b;
+    return b;
+  }
+  function render(){
+    vEl.textContent=fmt(cur);
+    eEl.textContent=prev!==null&&op?fmt(prev)+" "+op:"";
+  }
+  function digit(d){
+    if(cur==="Error"||fresh){cur="0";fresh=false;}
+    if(d==="."){ if(cur.indexOf(".")>-1) return; cur+="."; }
+    else if(cur==="0") cur=d;
+    else if(cur.replace(/[-.]/g,"").length<15) cur+=d;
+  }
+  function operator(o){
+    if(cur==="Error") return;
+    if(op&&!fresh){ cur=num(calc(prev,cur,op)); }
+    prev=cur; op=o; fresh=true;
+    if(cur==="Error"){prev=null;op=null;}
+  }
+  function equals(){
+    if(!op||cur==="Error") return;
+    var expr=fmt(prev)+" "+op+" "+fmt(cur)+" =";
+    cur=num(calc(prev,cur,op)); prev=null; op=null; fresh=true;
+    render(); eEl.textContent=expr;
+  }
+  function press(k){
+    if(k>="0"&&k<="9"||k===".") digit(k);
+    else if(k==="C"){cur="0";prev=null;op=null;fresh=false;}
+    else if(k==="±"){ if(cur!=="Error"&&cur!=="0") cur=cur[0]==="-"?cur.slice(1):"-"+cur; }
+    else if(k==="%"){ if(cur!=="Error") cur=num(parseFloat(cur)/100); fresh=true; }
+    else if(k==="="){ equals(); return; }
+    else operator(k);
+    render();
+  }
+  document.querySelector(".keys").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(b) press(b.dataset.k);
+  });
+  document.addEventListener("keydown",function(e){
+    var k=e.key, map={"*":"×","/":"÷","-":"−","+":"+","Enter":"=","=":"=","Escape":"C","c":"C","C":"C"};
+    if(e.target.tagName==="BUTTON"&&(k==="Enter"||k===" ")) return;
+    if(k==="Backspace"){ e.preventDefault(); if(cur!=="Error"&&!fresh){cur=cur.length>1&&!(cur.length===2&&cur[0]==="-")?cur.slice(0,-1):"0";render();} return; }
+    if(k==="%"){press("%");return;}
+    if((k>="0"&&k<="9")||k==="."){press(k);}
+    else if(map[k]){ e.preventDefault(); press(map[k]); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
