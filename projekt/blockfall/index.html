@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Blockfall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: arkadkväll, fokuserat och snabbt
+   IDEA: en upplyst spelmaskin i ett mörkt rum
+   PICTURE: själva spelbrädet, stort, med glasiga block
+   COLOUR+TYPE: nattblå bakgrund, guld som accent, Chakra Petch för siffror
+   LAYOUT: håll + statistik | bräde | nästa; på mobil: list överst, bräde, knappar nederst */
+:root{--bg:#0d1424;--panel:#141d33;--line:#233056;--ink:#e9eefb;--muted:#8a97b8;--gold:#f6c544}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(1100px 600px at 50% -15%,#1e2c56 0%,transparent 60%),var(--bg);color:var(--ink);
+  font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.num{font-family:"Chakra Petch",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
+.brand{font:700 22px/1 "Chakra Petch",system-ui,sans-serif;margin-right:auto;letter-spacing:.01em}
+.brand span{color:var(--gold)}
+.tbtn{font:600 13px system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:999px;
+  padding:0 14px;height:36px;display:inline-flex;align-items:center;cursor:pointer;text-decoration:none}
+.tbtn[hidden]{display:none}
+.tbtn:focus-visible,.play:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+<header class="top" id="top">
+  <a class="tbtn" id="back" href="../../#ai" hidden>← Portfolio</a>
+  <div class="brand">Block<span>fall</span></div>
+  <button class="tbtn" id="sndBtn" type="button">Ljud på</button>
+  <button class="tbtn" id="pauseBtn" type="button">Paus</button>
+</header>
+
+<style>
+.game{flex:1;display:flex;justify-content:center;align-items:flex-start;gap:16px;padding:8px 12px}
+.side{display:flex;flex-direction:column;gap:12px;width:150px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.label{font:600 12px/1 system-ui,sans-serif;color:var(--muted);margin-bottom:8px}
+.panel canvas{display:block;margin:0 auto}
+.stat{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;gap:8px}
+.stat span{color:var(--muted);font-size:13px}
+.stat b{font:700 18px "Chakra Petch",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat.big b{font-size:24px;color:var(--gold)}
+.keys{font-size:13px;color:var(--muted);line-height:1.9}
+kbd{font:600 11px ui-monospace,Menlo,monospace;background:#1e2947;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--ink)}
+.wrap{position:relative;padding:4px;border-radius:12px;background:#070c18;border:1px solid var(--line);
+  box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.02);transition:border-color .4s,box-shadow .4s}
+.wrap.danger{border-color:#7a2a35;box-shadow:0 0 0 1px #7a2a35,0 0 46px rgba(240,82,92,.28)}
+#board{display:block;border-radius:8px;touch-action:none}
+.ov{position:absolute;inset:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;
+  padding:20px;background:rgba(8,12,24,.84);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);border-radius:8px}
+.ov[hidden]{display:none}
+.ov h2{margin:0;font:700 clamp(28px,7vw,40px)/1.05 "Chakra Petch",system-ui,sans-serif}
+.ov p{margin:0;color:var(--muted);max-width:26ch;text-wrap:balance}
+.ov .rec{color:var(--gold);font-weight:700}
+.play{font:700 17px "Chakra Petch",system-ui,sans-serif;background:var(--gold);color:#1a1405;border:0;border-radius:999px;padding:0 32px;height:48px;cursor:pointer;
+  box-shadow:0 6px 24px rgba(246,197,68,.35)}
+.help{font-size:13px;color:var(--muted);line-height:1.9}
+.help .t{display:none}
+.pop{position:absolute;left:0;right:0;top:36%;text-align:center;font:700 clamp(20px,5vw,28px)/1.15 "Chakra Petch",system-ui,sans-serif;
+  color:var(--gold);text-shadow:0 2px 14px rgba(0,0,0,.7);pointer-events:none;opacity:0;white-space:pre-line}
+.pop.show{animation:pop 1.2s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.7)}14%{opacity:1;transform:scale(1.08)}28%{transform:scale(1)}72%{opacity:1}100%{opacity:0;transform:translateY(-28px)}}
+
+/* Mobil / pekskärm */
+body.touch .game{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"hold stats next" "board board board";gap:8px;padding:2px 12px;align-content:start}
+body.touch .side{display:contents}
+body.touch #hp{grid-area:hold}body.touch #sp{grid-area:stats}body.touch #np{grid-area:next}body.touch #kp{display:none}
+body.touch .wrap{grid-area:board;justify-self:center}
+body.touch .panel{padding:6px 8px;border-radius:10px}
+body.touch .label{font-size:11px;margin-bottom:4px}
+body.touch #sp{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:center}
+body.touch #sp .label{display:none}
+body.touch #sp .big{grid-column:1/-1}
+body.touch .stat{padding:1px 0}
+body.touch .stat span{font-size:11px}
+body.touch .stat b{font-size:15px}
+body.touch .stat.big b{font-size:21px}
+body.touch #sp .stat:last-child{display:none}
+body.touch .help .k{display:none}
+body.touch .help .t{display:block}
+</style>
+<main class="game" id="game">
+  <aside class="side">
+    <div class="panel" id="hp"><div class="label">Håll</div><canvas id="hold"></canvas></div>
+    <div class="panel" id="sp">
+      <div class="label">Poäng</div>
+      <div class="stat big"><span>Poäng</span><b id="sc">0</b></div>
+      <div class="stat"><span>Nivå</span><b id="lv">1</b></div>
+      <div class="stat"><span>Rader</span><b id="ln">0</b></div>
+      <div class="stat"><span>Rekord</span><b id="bs">0</b></div>
+    </div>
+  </aside>
+
+  <div class="wrap" id="wrap">
+    <canvas id="board" aria-label="Spelbräde"></canvas>
+    <div class="pop" id="pop"></div>
+    <div class="ov" id="ov">
+      <h2 id="ovT">Blockfall</h2>
+      <p id="ovP">Stapla blocken, fyll hela rader och håll dig under taket.</p>
+      <button class="play" id="ovB" type="button">Spela</button>
+      <div class="help">
+        <div class="k"><kbd>←</kbd> <kbd>→</kbd> flytta · <kbd>↓</kbd> mjukt fall<br><kbd>↑</kbd> / <kbd>X</kbd> rotera · <kbd>Z</kbd> rotera bakåt<br><kbd>Mellanslag</kbd> släpp · <kbd>C</kbd> håll · <kbd>P</kbd> paus</div>
+        <div class="t">Tryck på brädet för att rotera<br>Dra åt sidan för att flytta, nedåt för att sänka<br>Svep snabbt ned för att släppa · upp för att hålla</div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="side">
+    <div class="panel" id="np"><div class="label">Nästa</div><canvas id="next"></canvas></div>
+    <div class="panel keys" id="kp">
+      <div class="label">Kontroller</div>
+      <kbd>←</kbd> <kbd>→</kbd> flytta<br><kbd>↓</kbd> mjukt fall<br><kbd>↑</kbd> <kbd>X</kbd> rotera<br><kbd>Z</kbd> rotera bakåt<br><kbd>Space</kbd> släpp<br><kbd>C</kbd> håll · <kbd>P</kbd> paus
+    </div>
+  </aside>
+</main>
+
+<style>
+.pad{display:none;grid-template-columns:repeat(6,1fr);gap:8px;padding:8px 12px max(12px,env(safe-area-inset-bottom));touch-action:none}
+body.touch .pad{display:grid}
+.pad button{grid-column:span 2;height:54px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(#1c2848,#131b33);
+  color:var(--ink);font:700 22px/1 "Chakra Petch",system-ui,sans-serif;touch-action:none;cursor:pointer;box-shadow:0 3px 0 #0a0f1e}
+.pad button small{font:600 13px system-ui,sans-serif}
+.pad .s1{grid-column:span 1}
+.pad .gold{background:var(--gold);color:#1a1405;border-color:var(--gold);box-shadow:0 3px 0 #9c7a1c}
+.pad button.on{transform:translateY(2px);box-shadow:0 1px 0 #0a0f1e;filter:brightness(1.25)}
+</style>
+<div class="pad" id="pad">
+  <button data-a="hold" aria-label="Håll"><small>Håll</small></button>
+  <button class="gold" data-a="drop" aria-label="Släpp"><small>Släpp ⤓</small></button>
+  <button class="s1" data-a="rotl" aria-label="Rotera moturs">⟲</button>
+  <button class="s1" data-a="rotr" aria-label="Rotera medurs">⟳</button>
+  <button data-a="left" aria-label="Vänster">←</button>
+  <button data-a="down" aria-label="Ned">↓</button>
+  <button data-a="right" aria-label="Höger">→</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const COLS = 10, ROWS = 22, HID = 2, CLEAR_MS = 280, DAS = 150, ARR = 38, LOCK_MS = 500;
+const COLORS = {I:'#3fd0e6',O:'#f6c544',T:'#a86cf0',S:'#59cf6a',Z:'#f0525c',J:'#4b78f2',L:'#f58f3a',G:'#46506b'};
+const SHAPES = {
+  I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]], J:[[1,0,0],[1,1,1],[0,0,0]], L:[[0,0,1],[1,1,1],[0,0,0]],
+  O:[[1,1],[1,1]], S:[[0,1,1],[1,1,0],[0,0,0]], T:[[0,1,0],[1,1,1],[0,0,0]], Z:[[1,1,0],[0,1,1],[0,0,0]]
+};
+const rotCW = m => m[0].map((_, i) => m.map(r => r[i]).reverse());
+const STATES = {};
+for (const k in SHAPES) { const s = [SHAPES[k]]; for (let i = 1; i < 4; i++) s.push(rotCW(s[i-1])); STATES[k] = s; }
+// SRS-väggsparkar (x, y uppåt)
+const KJ = {'0>1':[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],'1>0':[[0,0],[1,0],[1,-1],[0,2],[1,2]],'1>2':[[0,0],[1,0],[1,-1],[0,2],[1,2]],'2>1':[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],
+  '2>3':[[0,0],[1,0],[1,1],[0,-2],[1,-2]],'3>2':[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],'3>0':[[0,0],[-1,0],[-1,-1],[0,2],[-1,2]],'0>3':[[0,0],[1,0],[1,1],[0,-2],[1,-2]]};
+const KI = {'0>1':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'1>0':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'1>2':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]],'2>1':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]],
+  '2>3':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'3>2':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'3>0':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]],'0>3':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]]};
+
+const cv = $('board'), ctx = cv.getContext('2d');
+const hc = $('hold'), hctx = hc.getContext('2d');
+const nc = $('next'), nctx = nc.getContext('2d');
+const wrap = $('wrap');
+
+let cell = 28, mini = 20, dpr = 1, touch = false, hw = 0, hh = 0, nw = 0, nh = 0;
+const emptyRow = () => Array(COLS).fill(null);
+let board = Array.from({length: ROWS}, emptyRow), bag = [], queue = [], cur = null, holdK = null, canHold = true;
+let score = 0, lines = 0, level = 1, combo = -1, b2b = false, state = 'menu';
+let dropT = 0, lockT = 0, resets = 0, lowY = 0, lastRot = false, lastKick = 0, clearing = null, soft = false, shown = -1;
+let best = 0, sound = true;
+try { best = +localStorage.getItem('blockfall-best') || 0; sound = localStorage.getItem('blockfall-sound') !== '0'; } catch (e) {}
+const das = {dir: 0, t: 0, a: 0}, held = {l: false, r: false};
+
+/* ---------- Ljud ---------- */
+let ac = null;
+function ensureAudio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function tone(f, d, type, v, when) {
+  if (!ac || !sound) return;
+  const t = ac.currentTime + (when || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + 0.03);
+}
+function sfx(n) {
+  if (n === 'move') tone(520, .025, 'square', .012);
+  else if (n === 'rot') tone(700, .04, 'triangle', .04);
+  else if (n === 'lock') tone(150, .08, 'triangle', .08);
+  else if (n === 'drop') tone(95, .12, 'sawtooth', .05);
+  else if (n === 'hold') tone(380, .06, 'triangle', .05);
+  else if (n === 'clear') [523, 659, 784].forEach((f, i) => tone(f, .12, 'triangle', .07, i * .05));
+  else if (n === 'big') [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .2, 'square', .045, i * .06));
+  else if (n === 'level') [784, 988, 1175].forEach((f, i) => tone(f, .16, 'triangle', .06, i * .08));
+  else if (n === 'over') [392, 330, 262, 196].forEach((f, i) => tone(f, .3, 'triangle', .08, i * .16));
+}
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+
+/* ---------- Spellogik ---------- */
+function refill() {
+  while (queue.length < 7) {
+    if (!bag.length) {
+      bag = Object.keys(SHAPES);
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    }
+    queue.push(bag.pop());
+  }
+}
+function collide(k, r, x, y) {
+  const m = STATES[k][r];
+  for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) {
+    if (!m[i][j]) continue;
+    const bx = x + j, by = y + i;
+    if (bx < 0 || bx >= COLS || by >= ROWS) return true;
+    if (by >= 0 && board[by][bx]) return true;
+  }
+  return false;
+}
+const fits = (dx, dy) => !collide(cur.k, cur.r, cur.x + dx, cur.y + dy);
+const gravity = l => Math.pow(0.8 - (l - 1) * 0.007, l - 1) * 1000;
+
+function spawn(k) {
+  cur = {k, r: 0, x: k === 'O' ? 4 : 3, y: 0};
+  lockT = 0; resets = 0; lastRot = false; dropT = 0;
+  if (collide(k, 0, cur.x, cur.y)) { gameOver(); return; }
+  if (fits(0, 1)) cur.y++;
+  lowY = cur.y;
+}
+function spawnNext() { refill(); spawn(queue.shift()); refill(); }
+function touched() { if (!fits(0, 1) && resets < 15) { lockT = 0; resets++; } }
+
+function move(dx) {
+  if (state !== 'play' || !fits(dx, 0)) return false;
+  cur.x += dx; lastRot = false; touched(); sfx('move'); return true;
+}
+function rotate(d) {
+  if (state !== 'play' || cur.k === 'O') return;
+  const to = (cur.r + d + 4) % 4, kicks = (cur.k === 'I' ? KI : KJ)[cur.r + '>' + to];
+  for (let i = 0; i < kicks.length; i++) {
+    const [kx, ky] = kicks[i];
+    if (!collide(cur.k, to, cur.x + kx, cur.y - ky)) {
+      cur.x += kx; cur.y -= ky; cur.r = to; lastRot = true; lastKick = i; touched(); sfx('rot'); return;
+    }
+  }
+}
+function stepDown() {
+  if (!fits(0, 1)) return false;
+  cur.y++; lastRot = false;
+  if (cur.y > lowY) { lowY = cur.y; resets = 0; }
+  return true;
+}
+function softStep() { if (state === 'play' && stepDown()) { score += 1; return true; } return false; }
+function hardDrop() {
+  if (state !== 'play') return;
+  let n = 0; while (stepDown()) n++;
+  score += n * 2; sfx('drop'); lock();
+}
+function doHold() {
+  if (state !== 'play' || !canHold) return;
+  const k = cur.k;
+  if (holdK) { const h = holdK; holdK = k; spawn(h); } else { holdK = k; spawnNext(); }
+  canHold = false; sfx('hold'); drawSide();
+}
+
+function lock() {
+  const m = STATES[cur.k][cur.r];
+  let above = true;
+  for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) if (m[i][j]) {
+    const by = cur.y + i;
+    if (by >= 0) board[by][cur.x + j] = cur.k;
+    if (by >= HID) above = false;
+  }
+  // T-spin (trehörnsregeln)
+  let ts = 0;
+  if (cur.k === 'T' && lastRot) {
+    const occ = (x, y) => x < 0 || x >= COLS || y >= ROWS || (y >= 0 && !!board[y][x]);
+    const c = [occ(cur.x, cur.y), occ(cur.x + 2, cur.y), occ(cur.x + 2, cur.y + 2), occ(cur.x, cur.y + 2)];
+    if (c.filter(Boolean).length >= 3) {
+      const f = [[0, 1], [1, 2], [2, 3], [3, 0]][cur.r];
+      ts = (c[f[0]] && c[f[1]]) || lastKick === 4 ? 2 : 1;
+    }
+  }
+  const rows = [];
+  for (let y = 0; y < ROWS; y++) if (board[y].every(Boolean)) rows.push(y);
+  const n = rows.length;
+  if (above && !n) { gameOver(); return; }
+
+  let pts = ts === 2 ? [400, 800, 1200, 1600][n] : ts === 1 ? [100, 200, 400, 400][n] : [0, 100, 300, 500, 800][n];
+  const hard = n > 0 && (n === 4 || ts > 0), msgs = [];
+  if (ts) msgs.push((ts === 1 ? 'Mini ' : '') + 'T-spin' + (n ? ' ' + ['', 'single', 'double', 'triple'][n] : ''));
+  else if (n === 4) msgs.push('Fyra rader!');
+  if (hard && b2b) { pts *= 1.5; msgs.push('Back-to-back'); }
+  if (n) {
+    b2b = hard; combo++;
+    if (combo > 0) { pts += 50 * combo; msgs.push('Kombo ×' + combo); }
+  } else combo = -1;
+  const pc = n > 0 && board.every((r, i) => rows.includes(i) || r.every(c => !c));
+  if (pc) { pts += [800, 1200, 1800, 2000][n - 1]; msgs.push('Perfekt rensning!'); }
+  score += Math.round(pts * level);
+  if (msgs.length) popup(msgs.join('\n'));
+  canHold = true;
+
+  if (n) {
+    lines += n;
+    const nl = Math.min(20, 1 + Math.floor(lines / 10));
+    if (nl > level) { level = nl; setTimeout(() => { popup('Nivå ' + level); sfx('level'); }, msgs.length ? 1000 : 150); }
+    clearing = {rows, t: 0}; state = 'clear';
+    sfx(hard ? 'big' : 'clear'); buzz(hard ? 60 : 20);
+  } else { sfx('lock'); spawnNext(); }
+  drawSide();
+}
+
+function update(dt) {
+  if (state === 'clear') {
+    clearing.t += dt;
+    if (clearing.t >= CLEAR_MS) {
+      board = board.filter((_, i) => !clearing.rows.includes(i));
+      while (board.length < ROWS) board.unshift(emptyRow());
+      clearing = null; state = 'play'; spawnNext(); drawSide();
+    }
+    return;
+  }
+  if (state !== 'play') return;
+  if (das.dir) {
+    das.t += dt;
+    if (das.t >= DAS) {
+      das.a += dt;
+      while (das.a >= ARR) { das.a -= ARR; if (!move(das.dir)) { das.a = 0; break; } }
+    }
+  }
+  const g = gravity(level), iv = soft ? Math.min(g, Math.max(g / 20, 28)) : g;
+  dropT += dt;
+  while (dropT >= iv && state === 'play') {
+    dropT -= iv;
+    if (!(soft ? softStep() : stepDown())) { dropT = 0; break; }
+  }
+  if (state !== 'play') return;
+  if (!fits(0, 1)) { lockT += dt; if (lockT >= LOCK_MS) lock(); } else lockT = 0;
+}
+
+/* ---------- Spelstatus ---------- */
+function start() {
+  ensureAudio();
+  board = Array.from({length: ROWS}, emptyRow);
+  bag = []; queue = []; holdK = null; canHold = true;
+  score = 0; lines = 0; level = 1; combo = -1; b2b = false; clearing = null; soft = false;
+  das.dir = 0; held.l = held.r = false;
+  state = 'play'; $('ov').hidden = true;
+  refill(); spawnNext(); drawSide(); last = performance.now();
+}
+function gameOver() {
+  state = 'over'; sfx('over'); buzz(150);
+  const rec = score > best && score > 0;
+  if (rec) { best = score; try { localStorage.setItem('blockfall-best', best); } catch (e) {} }
+  showOv('over', rec); drawSide();
+}
+function togglePause() {
+  if (state === 'play') { state = 'pause'; showOv('pause'); }
+  else if (state === 'pause') { state = 'play'; $('ov').hidden = true; last = performance.now(); }
+}
+function showOv(kind, rec) {
+  const t = $('ovT'), p = $('ovP'), b = $('ovB');
+  if (kind === 'pause') { t.textContent = 'Paus'; p.textContent = 'Spelet väntar på dig.'; b.textContent = 'Fortsätt'; }
+  else if (kind === 'over') {
+    t.textContent = 'Game over';
+    p.textContent = score.toLocaleString('sv-SE') + ' poäng · ' + lines + ' rader · nivå ' + level;
+    if (rec) { const s = document.createElement('span'); s.className = 'rec'; s.textContent = ' Nytt rekord!'; p.append(document.createElement('br'), s); }
+    b.textContent = 'Spela igen';
+  }
+  $('ov').hidden = false; b.focus({preventScroll: true});
+}
+function popup(text) { const p = $('pop'); p.textContent = text; p.classList.remove('show'); void p.offsetWidth; p.classList.add('show'); }
+
+/* ---------- Ritning ---------- */
+const sprites = new Map();
+function rr(x, a, b, w, h, r) { x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); }
+function sprite(k, s) {
+  const key = k + s; let c = sprites.get(key); if (c) return c;
+  c = document.createElement('canvas'); const px = Math.max(1, Math.round(s * dpr)); c.width = c.height = px;
+  const x = c.getContext('2d'); x.scale(px / s, px / s);
+  const p = Math.max(.75, s * .05), r = s * .16, w = s - 2 * p;
+  x.fillStyle = COLORS[k]; rr(x, p, p, w, w, r); x.fill();
+  const g = x.createLinearGradient(0, 0, 0, s);
+  g.addColorStop(0, 'rgba(255,255,255,.42)'); g.addColorStop(.42, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+  x.fillStyle = g; rr(x, p, p, w, w, r); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.1)'; rr(x, s * .26, s * .26, s * .48, s * .48, r * .6); x.fill();
+  x.fillStyle = 'rgba(255,255,255,.5)'; rr(x, s * .2, s * .14, s * .32, Math.max(1, s * .07), s * .04); x.fill();
+  sprites.set(key, c); return c;
+}
+function setCanvas(c, w, h) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px'; }
+
+function drawBoard() {
+  const W = COLS * cell, H = (ROWS - HID) * cell;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0a1022'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,.045)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 1; i < COLS; i++) { ctx.moveTo(i * cell + .5, 0); ctx.lineTo(i * cell + .5, H); }
+  for (let j = 1; j < ROWS - HID; j++) { ctx.moveTo(0, j * cell + .5); ctx.lineTo(W, j * cell + .5); }
+  ctx.stroke();
+  const dead = state === 'over';
+  for (let y = HID; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const k = board[y][x]; if (k) ctx.drawImage(sprite(dead ? 'G' : k, cell), x * cell, (y - HID) * cell, cell, cell);
+  }
+  if (clearing) {
+    const p = clearing.t / CLEAR_MS;
+    for (const y of clearing.rows) {
+      const ry = (y - HID) * cell;
+      ctx.fillStyle = 'rgba(10,16,34,' + Math.min(1, p * 1.4) + ')'; ctx.fillRect(0, ry, W, cell);
+      ctx.fillStyle = 'rgba(255,255,255,' + (1 - p) * .9 + ')'; ctx.fillRect(W * p / 2, ry + cell * .1, W * (1 - p), cell * .8);
+    }
+  }
+  if (cur && (state === 'play' || state === 'pause')) {
+    const m = STATES[cur.k][cur.r]; let gy = 0; while (fits(0, gy + 1)) gy++;
+    const col = COLORS[cur.k];
+    for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) {
+      if (!m[i][j]) continue;
+      const gyy = cur.y + gy + i; if (gyy < HID || !gy) continue;
+      const px = (cur.x + j) * cell, py = (gyy - HID) * cell;
+      ctx.globalAlpha = .13; ctx.fillStyle = col; ctx.fillRect(px + 2, py + 2, cell - 4, cell - 4);
+      ctx.globalAlpha = .55; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, cell * .06);
+      ctx.strokeRect(px + 2.5, py + 2.5, cell - 5, cell - 5);
+    }
+    ctx.globalAlpha = 1 - Math.min(1, lockT / LOCK_MS) * .35;
+    for (let i = 0; i < m.length; i++) for (let j = 0; j < m.length; j++) {
+      if (!m[i][j]) continue; const py = cur.y + i; if (py < HID) continue;
+      ctx.drawImage(sprite(cur.k, cell), (cur.x + j) * cell, (py - HID) * cell, cell, cell);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawMini(c, k, cx, cy, s, dim) {
+  const m = STATES[k][0]; let x0 = 9, x1 = -1, y0 = 9, y1 = -1;
+  m.forEach((r, i) => r.forEach((v, j) => { if (v) { x0 = Math.min(x0, j); x1 = Math.max(x1, j); y0 = Math.min(y0, i); y1 = Math.max(y1, i); } }));
+  const ox = cx - (x1 - x0 + 1) * s / 2, oy = cy - (y1 - y0 + 1) * s / 2;
+  c.globalAlpha = dim ? .3 : 1;
+  m.forEach((r, i) => r.forEach((v, j) => { if (v) c.drawImage(sprite(k, s), ox + (j - x0) * s, oy + (i - y0) * s, s, s); }));
+  c.globalAlpha = 1;
+}
+function drawSide() {
+  $('lv').textContent = level; $('ln').textContent = lines;
+  $('bs').textContent = Math.max(best, score).toLocaleString('sv-SE');
+  hctx.setTransform(dpr, 0, 0, dpr, 0, 0); hctx.clearRect(0, 0, hw, hh);
+  if (holdK) drawMini(hctx, holdK, hw / 2, hh / 2, mini, !canHold);
+  nctx.setTransform(dpr, 0, 0, dpr, 0, 0); nctx.clearRect(0, 0, nw, nh);
+  if (state !== 'menu') {
+    if (touch) { const sw = nw / 3; for (let i = 0; i < 3; i++) drawMini(nctx, queue[i], sw * i + sw / 2, nh / 2, i ? mini * .8 : mini, false); }
+    else { const sh = mini * 3; for (let i = 0; i < 5; i++) drawMini(nctx, queue[i], nw / 2, sh * i + sh / 2 + (i ? mini * .4 : 0), i ? mini * .8 : mini, false); }
+  }
+  wrap.classList.toggle('danger', state === 'play' && board.slice(HID, HID + 4).some(r => r.some(Boolean)));
+}
+
+function layout() {
+  touch = matchMedia('(pointer:coarse)').matches || innerWidth < 720;
+  document.body.classList.toggle('touch', touch);
+  dpr = Math.min(window.devicePixelRatio || 1, 3); sprites.clear();
+  mini = touch ? 11 : 20;
+  if (touch) { hw = mini * 4.4; hh = mini * 3; nw = mini * 4 * 3; nh = mini * 3; }
+  else { hw = mini * 5; hh = mini * 3.4; nw = mini * 5; nh = mini * 15.6; }
+  setCanvas(hc, hw, hh); setCanvas(nc, nw, nh);
+  const topH = $('top').offsetHeight;
+  let availH, availW;
+  if (touch) {
+    const strip = Math.max($('hp').offsetHeight, $('sp').offsetHeight, $('np').offsetHeight);
+    availH = innerHeight - topH - $('pad').offsetHeight - strip - 26;
+    availW = innerWidth - 24 - 10;
+  } else {
+    availH = innerHeight - topH - 34;
+    availW = Math.min(innerWidth, 1200) - 2 * 166 - 50;
+  }
+  cell = Math.max(10, Math.floor(Math.min(availH / (ROWS - HID), availW / COLS)));
+  setCanvas(cv, cell * COLS, cell * (ROWS - HID));
+  drawSide(); drawBoard();
+}
+
+/* ---------- Kontroller ---------- */
+function press(a) {
+  if (a === 'pause') { togglePause(); return; }
+  if (state === 'menu' || state === 'over') { if (a === 'drop' || a === 'start') start(); return; }
+  if (state === 'pause') { if (a === 'start') togglePause(); return; }
+  switch (a) {
+    case 'left': held.l = true; move(-1); das.dir = -1; das.t = 0; das.a = 0; break;
+    case 'right': held.r = true; move(1); das.dir = 1; das.t = 0; das.a = 0; break;
+    case 'down': soft = true; softStep(); dropT = 0; break;
+    case 'rotr': rotate(1); break;
+    case 'rotl': rotate(-1); break;
+    case 'drop': hardDrop(); break;
+    case 'hold': doHold(); break;
+  }
+}
+function release(a) {
+  if (a === 'left') { held.l = false; if (das.dir === -1) { das.dir = held.r ? 1 : 0; das.t = 0; das.a = 0; } }
+  if (a === 'right') { held.r = false; if (das.dir === 1) { das.dir = held.l ? -1 : 0; das.t = 0; das.a = 0; } }
+  if (a === 'down') soft = false;
+}
+const KEYS = {ArrowLeft:'left',ArrowRight:'right',ArrowDown:'down',ArrowUp:'rotr',KeyX:'rotr',KeyZ:'rotl',ControlLeft:'rotl',ControlRight:'rotl',
+  Space:'drop',KeyC:'hold',ShiftLeft:'hold',ShiftRight:'hold',KeyP:'pause',Escape:'pause',Enter:'start'};
+addEventListener('keydown', e => {
+  const a = KEYS[e.code]; if (!a) return;
+  if (a === 'start' && e.target.tagName === 'BUTTON') return;
+  e.preventDefault(); if (e.repeat) return; press(a);
+});
+addEventListener('keyup', e => { const a = KEYS[e.code]; if (a) release(a); });
+
+document.querySelectorAll('[data-a]').forEach(b => {
+  const a = b.dataset.a;
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault(); ensureAudio();
+    try { b.setPointerCapture(e.pointerId); } catch (err) {}
+    b.classList.add('on'); press(a);
+  });
+  const up = () => { if (!b.classList.contains('on')) return; b.classList.remove('on'); release(a); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+// Gester på brädet (pekskärm)
+let gs = null;
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || state !== 'play') return;
+  gs = {x: e.clientX, y: e.clientY, ax: e.clientX, ay: e.clientY, t: performance.now(), axis: null, id: e.pointerId};
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+});
+cv.addEventListener('pointermove', e => {
+  if (!gs || e.pointerId !== gs.id) return;
+  const dx = e.clientX - gs.x, dy = e.clientY - gs.y;
+  if (!gs.axis && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) gs.axis = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+  const s = cell * .85;
+  if (gs.axis === 'h') {
+    while (e.clientX - gs.ax >= s) { move(1); gs.ax += s; }
+    while (gs.ax - e.clientX >= s) { move(-1); gs.ax -= s; }
+  } else if (gs.axis === 'v') {
+    while (e.clientY - gs.ay >= s) { softStep(); gs.ay += s; }
+  }
+});
+cv.addEventListener('pointerup', e => {
+  if (!gs || e.pointerId !== gs.id) return;
+  const dy = e.clientY - gs.y, dt = performance.now() - gs.t;
+  if (!gs.axis && dt < 350) rotate(1);
+  else if (gs.axis === 'v' && dy > 40 && dy / dt > .7) hardDrop();
+  else if (gs.axis === 'v' && dy < -45) doHold();
+  gs = null;
+});
+cv.addEventListener('pointercancel', () => { gs = null; });
+
+$('ovB').addEventListener('click', () => { ensureAudio(); if (state === 'pause') togglePause(); else start(); });
+$('pauseBtn').addEventListener('click', e => { e.currentTarget.blur(); togglePause(); });
+const sndBtn = $('sndBtn');
+function sndLabel() { sndBtn.textContent = sound ? 'Ljud på' : 'Ljud av'; }
+sndBtn.addEventListener('click', e => {
+  sound = !sound; sndLabel(); ensureAudio(); e.currentTarget.blur();
+  try { localStorage.setItem('blockfall-sound', sound ? '1' : '0'); } catch (err) {}
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
+addEventListener('blur', () => { if (state === 'play') togglePause(); });
+addEventListener('resize', layout);
+if (/github\.io$/.test(location.hostname)) $('back').hidden = false;
+
+/* ---------- Spelloop ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(50, now - last); last = now;
+  update(dt); drawBoard();
+  if (score !== shown) { shown = score; $('sc').textContent = score.toLocaleString('sv-SE'); }
+  requestAnimationFrame(frame);
+}
+sndLabel(); layout();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
