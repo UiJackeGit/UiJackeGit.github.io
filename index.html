@@ -170,7 +170,7 @@
    ========================================================= */
 const SITE = {
   bilder: [
-    { src: "", text: "Bild 1" },
+    { src: "bilder/ai-portratt.jpg", text: "AI-porträtt i Miami-stil", pos: "center 20%" },
     { src: "", text: "Bild 2" },
     { src: "", text: "Bild 3" },
     { src: "", text: "Bild 4" },
@@ -204,7 +204,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">"
 
 $("gallery").innerHTML = SITE.bilder.map((b, i) => `
   <figure data-i="${i}">
-    ${b.src ? `<img src="${esc(b.src)}" alt="${esc(b.text)}" loading="lazy">`
+    ${b.src ? `<img src="${esc(b.src)}" alt="${esc(b.text)}" loading="lazy" style="object-position:${esc(b.pos||"center")}">`
             : `<div class="ph" style="background:linear-gradient(135deg,hsl(${hues[i%6]} 45% 22%),hsl(${(hues[i%6]+60)%360} 45% 12%))">din bild här</div>`}
     <figcaption>${esc(b.text)}</figcaption>
   </figure>`).join("");
