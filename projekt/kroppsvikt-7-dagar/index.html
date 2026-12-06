@@ -85,12 +85,12 @@ header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
 <main class="wrap day" id="day"></main>
 
 <style>
-.player{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px) max(16px,env(safe-area-inset-bottom))}
+.player{position:fixed;inset:0;height:100vh;height:100dvh;overflow:hidden;background:var(--bg);z-index:10;display:none;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px) max(16px,env(safe-area-inset-bottom))}
 .player.on{display:flex}
 .pbar{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .prog{height:6px;background:var(--line);border-radius:3px;margin:12px 0;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
-.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
 .phase{font-weight:700;color:var(--acc);font-size:15px}
 .phase.rest{color:var(--mute)}
 .stage h2{font-size:clamp(32px,8vw,52px)}
@@ -98,11 +98,11 @@ header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .big{position:absolute;inset:0;display:grid;place-items:center;font-family:"Archivo Narrow";font-size:clamp(48px,16vw,88px)}
 .cue{color:var(--mute);max-width:40ch;font-size:15px;min-height:3em}
-.pv video{width:min(92vw,760px,calc(42vh*16/9));aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;background:var(--line)}
-.player.hasv .ring{width:min(30vw,150px,18vh)}.player.hasv .big{font-size:clamp(36px,10vw,56px)}.player.hasv .cue{display:none}
+.pv video{width:max(200px,min(92vw,760px,calc((100vh - 470px)*16/9),calc((100dvh - 470px)*16/9)));aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;background:var(--line)}
+.player.hasv .ring{width:min(28vw,130px,15vh)}.player.hasv .stage h2{font-size:clamp(26px,5vw,40px)}.player.hasv .stage{gap:6px}.player.hasv .big{font-size:clamp(36px,10vw,56px)}.player.hasv .cue{display:none}
 
 .next{font-size:14px;color:var(--mute)}
-.ctrl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;max-width:520px;width:100%;margin:0 auto}
+.ctrl{flex:none;padding-top:8px;display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;max-width:520px;width:100%;margin:0 auto}
 .ctrl .main{background:var(--acc);color:#fff;border:0;font-weight:800;min-height:60px;font-size:18px}
 </style>
 <section class="player" id="player" aria-live="polite">
