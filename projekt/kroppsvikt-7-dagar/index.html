@@ -63,8 +63,9 @@ header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
 .vid{color:inherit;font-size:14px;opacity:.85}
 .list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
 .ex{background:var(--card);border:1px solid var(--line);border-radius:16px}
-.ex summary{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;min-height:64px}
+.ex summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;min-height:64px}
 .ex summary::-webkit-details-marker{display:none}
+.th{width:72px;height:44px;object-fit:cover;border-radius:8px;background:var(--line);display:block}
 .num{width:40px;height:40px;border-radius:50%;background:var(--acc2);color:var(--acc);display:grid;place-items:center;font-weight:800}
 .ex h3{font-size:20px}
 .ex .mus{font-size:13px;color:var(--mute)}
@@ -182,7 +183,7 @@ function renderDay(){
   const d=D[cur],s=sets(d),L=LV[lv];
   const info=d.stretch?'1 varv · lugnt tempo':d.tabata?`${d.x.length} block à 4 min`:`${s} set · ${L.rest} s vila mellan set`;
   $('day').innerHTML=`<div class="dhead"><div><h2>Dag ${cur+1}: ${d.t}</h2><p>${d.i}</p><div class="meta"><span>${info}</span><a class="vid" href="${VIDEO}?t=${d.v}">Se dagens del i videon ↗</a></div></div><button class="go" id="go">Starta passet</button></div>
-  <ol class="list">${d.x.map((k,i)=>{const e=E[k];return`<li><details class="ex"><summary><span class="num">${i+1}</span><span><h3>${e.n}</h3><span class="mus">${e.m}${e.v?' · <b class="vb">video</b>':''}</span></span><span class="dose">${dose(k,d)}<small>${d.stretch?'1 gång':d.tabata?'':'× '+s+' set'}</small></span></summary><div class="body">${e.v?clips(e.v):''}<ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol>${e.t?`<p class="tip">${e.t}</p>`:''}</div></details></li>`}).join('')}</ol>
+  <ol class="list">${d.x.map((k,i)=>{const e=E[k];return`<li><details class="ex"><summary>${e.v?`<img class="th" src="v/${e.v[0][0]}.jpg" alt="" loading="lazy">`:`<span class="num">${i+1}</span>`}<span><h3>${e.n}</h3><span class="mus">${e.m}${e.v?' · <b class="vb">▶ video – tryck</b>':''}</span></span><span class="dose">${dose(k,d)}<small>${d.stretch?'1 gång':d.tabata?'':'× '+s+' set'}</small></span></summary><div class="body">${e.v?clips(e.v):''}<ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol>${e.t?`<p class="tip">${e.t}</p>`:''}</div></details></li>`}).join('')}</ol>
   <p class="note">Värm upp 5 minuter innan (armcirklar, höftcirklar, lätta knäböj). Muskelbränna är okej – ledsmärta är det inte. Länken öppnar videon vid rätt tidpunkt på YouTube.</p>`;
   $('go').onclick=start;
 }
