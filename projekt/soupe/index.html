@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Soupe – bildnedladdare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lugn, praktisk verktygssida
+   IDEA: en verktygslåda – webbsida in, zip ut
+   PICTURE: flödet sida → bilder → zip, ritat stort
+   COLOUR/TYPE: vit, bläck, signalgrön; Space Grotesk + Inter
+   LAYOUT: titel, flödesbild, steg, kod med Kopiera */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e9f3ee);--mute:light-dark(#5a6160,#9fb3a9);--g:#00a862;--mist:light-dark(#eafaf2,#0f2219);--line:light-dark(#dfe7e3,#1f3a2c);--code:light-dark(#0b0b10,#020805)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.in{max-width:1100px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{font-family:"JetBrains Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero h1{font-size:clamp(34px,5vw,52px)}
+.hero p{color:var(--mute);max-width:60ch;margin:14px 0 0;font-size:17px}
+.flow{margin-top:32px;display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:14px}
+.box{background:var(--mist);border:1px solid var(--line);border-radius:16px;padding:22px 18px;text-align:center}
+.box svg{width:72px;height:72px;display:block;margin:0 auto 10px}
+.box b{font-family:"Space Grotesk";font-size:18px;display:block}
+.box span{color:var(--mute);font-size:14px}
+.box.z{background:var(--g);color:#fff;border-color:var(--g)}.box.z span{color:#e6fff3}
+.arr{color:var(--g);font-size:28px;font-weight:700}
+@media(max-width:640px){.flow{grid-template-columns:1fr}.arr{transform:rotate(90deg);text-align:center}}
+</style>
+<section class="band hero"><div class="in">
+  <h1>Soupe – ladda ner alla bilder från en webbsida</h1>
+  <p>Ett litet Python-program som läser en webbsida, hittar varje bild på den och packar ihop dem i en zip-fil i den mapp du väljer.</p>
+  <div class="flow" aria-label="Så fungerar det">
+    <div class="box"><svg viewBox="0 0 72 72"><rect x="6" y="10" width="60" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="3"/><line x1="6" y1="22" x2="66" y2="22" stroke="currentColor" stroke-width="3"/><circle cx="14" cy="16" r="2" fill="currentColor"/><circle cx="21" cy="16" r="2" fill="currentColor"/><rect x="14" y="30" width="20" height="22" rx="2" fill="#00a862"/><rect x="40" y="30" width="18" height="4" fill="currentColor"/><rect x="40" y="40" width="14" height="4" fill="currentColor"/></svg><b>Webbsida</b><span>Du anger adressen</span></div>
+    <div class="arr">→</div>
+    <div class="box"><svg viewBox="0 0 72 72"><rect x="8" y="18" width="34" height="28" rx="4" fill="#00a862" opacity=".45"/><rect x="18" y="26" width="34" height="28" rx="4" fill="#00a862" opacity=".7"/><rect x="28" y="34" width="34" height="28" rx="4" fill="#00a862"/><path d="M32 58l9-11 7 8 5-6 8 9z" fill="#fff"/><circle cx="52" cy="42" r="3" fill="#fff"/></svg><b>Alla &lt;img&gt;</b><span>Hittas med BeautifulSoup</span></div>
+    <div class="arr">→</div>
+    <div class="box z"><svg viewBox="0 0 72 72"><path d="M16 8h28l14 14v42H16z" fill="none" stroke="#fff" stroke-width="3"/><path d="M44 8v14h14" fill="none" stroke="#fff" stroke-width="3"/><g fill="#fff"><rect x="30" y="14" width="6" height="4"/><rect x="34" y="20" width="6" height="4"/><rect x="30" y="26" width="6" height="4"/><rect x="34" y="32" width="6" height="4"/><rect x="30" y="40" width="10" height="12" rx="2"/></g></svg><b>Zip-fil</b><span>website_images_….zip</span></div>
+  </div>
+</div></section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:18px;margin-top:22px;padding:0;list-style:none;counter-reset:s}
+.steps li{border-top:3px solid var(--g);padding-top:12px;counter-increment:s}
+.steps li::before{content:counter(s);font-family:"Space Grotesk";font-weight:700;font-size:28px;color:var(--g);display:block}
+.steps h3{margin:4px 0 6px;font-size:17px}.steps p{margin:0;color:var(--mute);font-size:15px}
+.cmd{display:flex;gap:8px;align-items:center;margin-top:10px;background:var(--mist);border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px}
+.cmd code{flex:1;font-size:14px;overflow-wrap:anywhere}
+h2{font-size:32px}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><div class="in">
+  <h2>Kör den på datorn</h2>
+  <ol class="steps">
+    <li><h3>Installera paketen</h3><p>Programmet behöver requests och beautifulsoup4.</p><div class="cmd"><code id="pip">pip install requests beautifulsoup4</code><button class="cp" data-t="pip">Kopiera</button></div></li>
+    <li><h3>Spara koden</h3><p>Kopiera koden nedan till en fil som heter Soupe.py. Originalet ligger i PycharmProjects\PythonProject.</p></li>
+    <li><h3>Starta</h3><p>Kör kommandot, klistra in webbadressen och ange mappen där zip-filen ska hamna, till exempel C:/Users/Jacob/Downloads.</p><div class="cmd"><code id="run">python Soupe.py</code><button class="cp" data-t="run">Kopiera</button></div></li>
+  </ol>
+</div></section>
+
+<style>
+.codehead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.codehead span{color:var(--mute);font-size:14px}
+pre{background:var(--code);color:#d7efe2;border-radius:14px;padding:18px 18px 18px 0;margin:0;font-size:13.5px;line-height:1.6;counter-reset:l}
+pre .ln{display:block;padding-left:56px;position:relative;white-space:pre}
+pre .ln::before{counter-increment:l;content:counter(l);position:absolute;left:0;width:40px;text-align:right;color:#4d6b5c}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--g);color:#fff;cursor:pointer;flex:none}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.cmd button{min-height:36px;padding:0 12px;font-size:14px}
+.note{color:var(--mute);font-size:14px;margin-top:14px}
+</style>
+<section class="band" style="background:var(--mist)"><div class="in">
+  <div class="codehead"><div><h2>Soupe.py</h2><span>120 rader · Python 3</span></div><button class="cp" data-t="src" id="cpsrc">Kopiera koden</button></div>
+<pre id="pre"><code id="src">import requests
+from bs4 import BeautifulSoup
+import os
+import zipfile
+from urllib.parse import urljoin
+import re
+
+
+def is_valid_url(url):
+    """Check if the URL is valid."""
+    try:
+        result = requests.head(url, allow_redirects=True)
+        return result.status_code == 200
+    except requests.RequestException:
+        return False
+
+
+def get_valid_filename(s):
+    """Convert string to valid filename."""
+    s = str(s).strip().replace(' ', '_')
+    return re.sub(r'(?u)[^-\w.]', '', s)
+
+
+def download_images_to_zip(url, save_path):
+    try:
+        # Validate URL
+        if not is_valid_url(url):
+            print("Invalid URL or website not accessible.")
+            return
+
+        # Create a directory for temporary image storage
+        temp_dir = "temp_images"
+        os.makedirs(temp_dir, exist_ok=True)
+
+        # Get the webpage content
+        response = requests.get(url)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, 'html.parser')
+
+        # Find all image tags
+        img_tags = soup.find_all('img')
+        if not img_tags:
+            print("No images found on the webpage.")
+            os.rmdir(temp_dir)
+            return
+
+        # Create zip file
+        zip_filename = os.path.join(save_path, f"website_images_{get_valid_filename(url)}.zip")
+        os.makedirs(save_path, exist_ok=True)
+
+        with zipfile.ZipFile(zip_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
+            image_count = 0
+            for img in img_tags:
+                img_url = img.get('src')
+                if not img_url:
+                    continue
+
+                # Convert relative URLs to absolute
+                img_url = urljoin(url, img_url)
+
+                try:
+                    # Download image
+                    img_response = requests.get(img_url, stream=True)
+                    img_response.raise_for_status()
+
+                    # Get image filename
+                    img_name = get_valid_filename(os.path.basename(img_url))
+                    if not img_name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.bmp')):
+                        img_name += '.jpg'  # Default extension if none
+
+                    # Save image temporarily
+                    temp_img_path = os.path.join(temp_dir, img_name)
+                    with open(temp_img_path, 'wb') as f:
+                        for chunk in img_response.iter_content(chunk_size=8192):
+                            if chunk:
+                                f.write(chunk)
+
+                    # Add to zip
+                    zipf.write(temp_img_path, img_name)
+                    image_count += 1
+
+                    # Clean up temp file
+                    os.remove(temp_img_path)
+
+                except requests.RequestException as e:
+                    print(f"Failed to download {img_url}: {e}")
+                    continue
+
+        # Clean up
+        if os.path.exists(temp_dir):
+            os.rmdir(temp_dir)
+
+        print(f"Successfully saved {image_count} images to {zip_filename}")
+
+    except Exception as e:
+        print(f"An error occurred: {e}")
+    finally:
+        # Ensure temp directory is removed
+        if os.path.exists(temp_dir):
+            try:
+                os.rmdir(temp_dir)
+            except:
+                pass
+
+
+def main():
+    # Get user input
+    url = input("Enter the website URL (e.g., https://example.com): ").strip()
+    save_path = input("Enter the save destination path (e.g., C:/Downloads): ").strip()
+
+    # Validate save path
+    if not os.path.isdir(save_path):
+        print("Invalid save path. Please provide a valid directory.")
+        return
+
+    download_images_to_zip(url, save_path)
+
+
+if __name__ == "__main__":
+    main()</code></pre>
+  <p class="note">Programmet körs på din dator, inte på den här sidan: webbläsaren får inte hämta bilder från andra webbplatser.</p>
+</div></section>
+
+<script>
+{
+  const SRC = document.getElementById('src').textContent;
+  const pre = document.getElementById('pre');
+  const lines = SRC.split('\n');
+  const code = document.createElement('code');
+  for (const l of lines) { const s = document.createElement('span'); s.className = 'ln'; s.textContent = l || ' '; code.appendChild(s); }
+  pre.replaceChildren(code);
+  const texts = { src: SRC, pip: document.getElementById('pip').textContent, run: document.getElementById('run').textContent };
+  for (const b of document.querySelectorAll('.cp')) {
+    b.addEventListener('click', async () => {
+      const old = b.textContent;
+      try { await navigator.clipboard.writeText(texts[b.dataset.t]); b.textContent = 'Kopierat!'; }
+      catch (e) { b.textContent = 'Markera och kopiera'; }
+      setTimeout(() => { b.textContent = old; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>

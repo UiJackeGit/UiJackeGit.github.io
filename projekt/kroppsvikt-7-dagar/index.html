@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kroppsvikt – 7 dagar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;800&family=Archivo+Narrow:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: en tränares whiteboard – rak, peppig men saklig, svenska.
+   IDEA: veckoschemat på gymmets vägg + ett tidtagarur du tar med på golvet.
+   PICTURE: dagens pass som stor lista och en stor timerring i spelaren.
+   COLOUR and TYPE: kalkvitt / kolsvart, muskelrött accent, Archivo Narrow för rubriker.
+   LAYOUT: veckoremsa överst, dagens pass under, helskärmsspelare när du kör. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f0,#141414);--card:light-dark(#fff,#1f1f1f);--ink:light-dark(#151515,#f1efea);--mute:light-dark(#6a6763,#a19d97);--line:light-dark(#e3dfd8,#2e2e2e);--acc:#e2412b;--acc2:light-dark(#fde3de,#3a1c17)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Archivo Narrow",Archivo,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:22px 0 8px}
+header .top{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.lvl{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+.lvl button{border:0;background:none;min-width:64px;font-weight:700}
+.lvl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 4px}
+.week button{padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;height:auto;min-height:72px;position:relative}
+.week b{font-size:13px;color:var(--mute);font-weight:500}
+.week span{font-family:"Archivo Narrow";font-size:20px}
+.week small{font-size:11px;color:var(--mute);line-height:1.2;text-align:center}
+.week button[aria-current=true]{border:2px solid var(--acc);background:var(--acc2)}
+.week button.done::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--acc)}
+@media(max-width:600px){.week small{display:none}.week span{font-size:18px}}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>Calisthenics hemma – 7 dagar</h1>
+      <p>Veckoupplägget är hämtat från referensvideon: helkropp, överkropp, ben, vila, HIIT, core och stretch. Bara kroppsvikt, en stol och ett bord.</p>
+    </div>
+    <div class="lvl" role="group" aria-label="Nivå" id="lvl"></div>
+  </div>
+  <nav class="week" id="week" aria-label="Veckodagar"></nav>
+</header>
+
+<style>
+.day{padding:18px 0 40px}
+.dhead{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;background:var(--ink);color:var(--bg);border-radius:20px;padding:22px}
+.dhead h2{font-size:clamp(28px,5vw,42px)}
+.dhead p{margin:4px 0 0;opacity:.8;max-width:52ch}
+.meta{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:14px;opacity:.85}
+.go{background:var(--acc);color:#fff;border:0;font-weight:800;font-size:18px;padding:0 26px;min-height:56px}
+.vid{color:inherit;font-size:14px;opacity:.85}
+.list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}
+.ex{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.ex summary{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;cursor:pointer;list-style:none;min-height:64px}
+.ex summary::-webkit-details-marker{display:none}
+.num{width:40px;height:40px;border-radius:50%;background:var(--acc2);color:var(--acc);display:grid;place-items:center;font-weight:800}
+.ex h3{font-size:20px}
+.ex .mus{font-size:13px;color:var(--mute)}
+.dose{font-weight:700;white-space:nowrap;text-align:right}
+.dose small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.body{padding:0 16px 16px 68px;color:var(--ink)}
+.body ol{margin:0 0 8px;padding-left:18px}
+.body p{margin:4px 0;font-size:15px}
+.body .tip{color:var(--mute)}
+@media(max-width:600px){.body{padding-left:16px}}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px;margin:0 0 12px}
+.clips figure{margin:0}.cv{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--line);display:block}
+.clips figcaption{font-size:13px;color:var(--mute);margin-top:4px}
+.vb{color:var(--acc);font-weight:700}
+.note{font-size:13px;color:var(--mute);margin-top:18px}
+</style>
+<main class="wrap day" id="day"></main>
+
+<style>
+.player{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(4vw,16px) max(16px,env(safe-area-inset-bottom))}
+.player.on{display:flex}
+.pbar{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.prog{height:6px;background:var(--line);border-radius:3px;margin:12px 0;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px}
+.phase{font-weight:700;color:var(--acc);font-size:15px}
+.phase.rest{color:var(--mute)}
+.stage h2{font-size:clamp(32px,8vw,52px)}
+.ring{position:relative;width:min(62vw,300px);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .big{position:absolute;inset:0;display:grid;place-items:center;font-family:"Archivo Narrow";font-size:clamp(48px,16vw,88px)}
+.cue{color:var(--mute);max-width:40ch;font-size:15px;min-height:3em}
+.pv video{width:min(88vw,460px);aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;background:var(--line)}
+.player.hasv .ring{width:min(38vw,170px)}.player.hasv .big{font-size:clamp(36px,10vw,56px)}.player.hasv .cue{display:none}
+@media(max-height:700px){.player.hasv .pv video{width:min(70vw,340px)}}
+.next{font-size:14px;color:var(--mute)}
+.ctrl{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;max-width:520px;width:100%;margin:0 auto}
+.ctrl .main{background:var(--acc);color:#fff;border:0;font-weight:800;min-height:60px;font-size:18px}
+</style>
+<section class="player" id="player" aria-live="polite">
+  <div class="pbar"><button id="close">Avsluta</button><span id="pcount"></span><button id="snd" aria-pressed="true">Ljud på</button></div>
+  <div class="prog"><i id="pfill"></i></div>
+  <div class="stage">
+    <div class="phase" id="phase"></div>
+    <h2 id="pname"></h2>
+    <div class="pv" id="pv"></div>
+    <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="var(--line)" stroke-width="6"/><circle id="arc" cx="50" cy="50" r="45" fill="none" stroke="var(--acc)" stroke-width="6" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="0"/></svg><div class="big" id="big"></div></div>
+    <p class="cue" id="cue"></p>
+    <p class="next" id="pnext"></p>
+  </div>
+  <div class="ctrl"><button id="prev">Bakåt</button><button class="main" id="main">Klar med setet</button><button id="skip">Hoppa</button></div>
+</section>
+
+<script>
+{
+const VIDEO='https://youtu.be/IUQpPzAs-c8';
+const LV=[{n:'I',sets:3,rest:120},{n:'II',sets:4,rest:90},{n:'III',sets:5,rest:60}];
+// typ: r = repetitioner, t = sekunder
+const E={
+push:{n:'Armhävningar',m:'Bröst, triceps, axlar',d:[8,10,12],k:'r',s:['Händer något bredare än axlarna','Kroppen rak från huvud till häl','Sänk bröstet, armbågar ca 45° ut','Tryck upp med spänd mage'],t:'För tungt? Gör dem på knä eller mot en bordskant.'},
+dia:{n:'Smala armhävningar',m:'Triceps, inre bröst',d:[6,8,10],k:'r',s:['Händerna nära varandra under bröstet','Armbågarna längs kroppen','Sänk kontrollerat, tryck upp'],t:'Börja på knä om formen tappar.'},
+pike:{n:'Pike push-ups',m:'Axlar, triceps',d:[6,8,10],k:'r',s:['Stå i ett upp-och-ner-V, rumpan högt','Böj armarna och sänk huvudet mot golvet','Tryck tillbaka upp'],t:'Steget mot handstående-armhävningar.'},
+row:{n:'Bordsrodd',m:'Rygg, biceps, bakre axlar',d:[6,8,10],k:'r',s:['Ligg under ett stadigt bord, greppa kanten','Kroppen rak som en omvänd planka','Dra bröstet mot bordet, skulderbladen ihop','Sänk långsamt'],t:'Ersätter pull-ups hemma. Böj knäna för att göra lättare.'},
+dips:{n:'Stolsdips',m:'Triceps, axlar',d:[6,8,10],k:'r',s:['Händerna på stolskanten bredvid höfterna','Fötterna fram, rumpan av stolen','Böj armbågarna rakt bakåt','Tryck upp till nästan raka armar'],t:'Håll axlarna borta från öronen.'},
+sup:{n:'Superman',m:'Ländrygg, säte',d:[20,30,40],k:'t',s:['Ligg på mage, armarna framåt','Lyft armar, bröst och ben lätt från golvet','Håll med blicken mot golvet'],t:'Små lyft räcker – ingen svank.'},
+sq:{n:'Knäböj',m:'Lår, säte',d:[10,12,15],k:'r',s:['Fötter axelbrett, tår lätt utåt','Sätt dig bakåt som på en stol','Knän i linje med tårna','Tryck upp genom hela foten'],t:'Hälarna kvar i golvet.'},
+jsq:{n:'Upphopp från knäböj',m:'Lår, säte, puls',d:[6,8,10],k:'r',s:['Gå ner i knäböj','Explodera upp i ett hopp','Landa mjukt och gå direkt ner igen'],t:'Landa tyst – det betyder kontroll.'},
+lun:{n:'Bakåtutfall',m:'Lår, säte, balans',d:[8,10,12],k:'r',e:' / ben',s:['Stå höftbrett','Kliv bakåt, sänk tills båda knän är 90°','Främre knäet över foten','Tryck tillbaka med främre benet'],t:'Överkroppen upprätt.'},
+sld:{n:'Enbensmarklyft',m:'Baksida lår, säte, balans',d:[6,8,10],k:'r',e:' / ben',s:['Stå på ett ben, lätt böjt knä','Fäll framåt i höften, bakre benet bakåt','Rak rygg, res dig med sätet'],t:'Håll i en vägg i början.'},
+gb:{n:'Höftlyft',m:'Säte, baksida lår',d:[10,12,15],k:'r',s:['Ligg på rygg, fötterna i golvet','Pressa hälarna och lyft höften','Spänn sätet 1–2 s i toppen','Sänk långsamt'],t:'Svanka inte – lyft med sätet.'},
+calf:{n:'Tåhävningar',m:'Vader',d:[12,15,20],k:'r',s:['Stå höftbrett','Upp på tå så högt det går','Håll 1 s, sänk långsamt'],t:'På ett trappsteg för större rörelse.'},
+wall:{n:'Väggsittning',m:'Lår',d:[30,40,50],k:'t',s:['Ryggen mot väggen','Glid ner tills knäna är 90°','Håll och andas'],t:'Avsluta benpasset med den här.'},
+hpl:{n:'Hög planka',m:'Core, axlar, bröst',d:[20,30,45],k:'t',s:['Händerna under axlarna, raka armar','Kroppen rak från huvud till häl','Spänn mage och säte, andas lugnt'],t:'Håll 20–30 s som nybörjare. Grunden för armhävningar.'},
+pl:{n:'Planka',m:'Hela core',d:[30,45,60],k:'t',s:['Underarmar och tår i golvet','Armbågar under axlarna','Rak linje, spänn mage och säte'],t:'Höften varken upp eller ner.'},
+spl:{n:'Sidplanka',m:'Sneda magmuskler',d:[20,30,40],k:'t',e:' / sida',s:['Ligg på sidan på underarmen','Lyft höften till rak linje','Håll, byt sida'],t:'Nedre knä i golvet gör den lättare.'},
+bd:{n:'Bird dog',m:'Core, rygg, balans',d:[8,10,12],k:'r',e:' / sida',s:['På alla fyra','Sträck motsatt arm och ben','Håll 2 s utan att vrida höften'],t:'Långsamt är poängen.'},
+dbug:{n:'Dead bug',m:'Djup mage',d:[8,10,12],k:'r',e:' / sida',s:['Ligg på rygg, armar upp, knän 90°','Sänk motsatt arm och ben mot golvet','Ländryggen pressad i golvet'],t:'Andas ut när du sträcker.'},
+leg:{n:'Benlyft',m:'Nedre mage',d:[8,10,12],k:'r',s:['Ligg på rygg, händer under rumpan','Lyft raka ben till 90°','Sänk långsamt utan att nudda golvet'],t:'Böj knäna om ländryggen släpper.'},
+tw:{n:'Ryska twisten',m:'Sneda magmuskler',d:[12,16,20],k:'r',s:['Sitt med böjda knän, luta bakåt','Rotera överkroppen sida till sida','Fötterna i golvet eller lyfta'],t:'Vrid från bröstet, inte bara armarna.'},
+mc:{n:'Mountain climbers',m:'Core, puls',d:[30,40,45],k:'t',s:['Armhävningsposition','Dra knäna mot bröstet växelvis','Höften låg, högt tempo'],t:'Fart utan att tappa plankan.'},
+jj:{n:'Hampelmannen',m:'Puls',d:[20,20,20],k:'t',s:['Hoppa isär ben och armar upp','Hoppa ihop'],t:''},
+bur:{n:'Burpees',m:'Hela kroppen',d:[20,20,20],k:'t',s:['Ner i knäböj, händer i golvet','Hoppa bak till planka','Hoppa in, hoppa upp'],t:'Kliv bak i stället för att hoppa om det tar emot.'},
+hk:{n:'Höga knän',m:'Puls, höftböjare',d:[20,20,20],k:'t',s:['Spring på stället','Knäna till höfthöjd','Pumpa med armarna'],t:''},
+ham:{n:'Stretch: baksida lår',m:'Rörlighet',d:[30,40,45],k:'t',e:' / sida',s:['Sitt med ett ben rakt','Fäll framåt från höften','Andas lugnt'],t:''},
+hip:{n:'Stretch: höftböjare',m:'Rörlighet',d:[30,40,45],k:'t',e:' / sida',s:['Utfallsställning, bakre knä i golvet','Skjut höften framåt','Spänn sätet på bakre sidan'],t:''},
+pig:{n:'Duvan (säte)',m:'Rörlighet',d:[30,40,45],k:'t',e:' / sida',s:['Ena benet vikt framför dig','Bakre benet rakt bak','Sjunk ner över främre benet'],t:''},
+chest:{n:'Stretch: bröst i dörrkarm',m:'Rörlighet',d:[30,40,45],k:'t',e:' / sida',s:['Underarmen mot en dörrkarm','Vrid bort kroppen','Känn i bröst och framsida axel'],t:''},
+cat:{n:'Katt och ko',m:'Rygg',d:[30,40,45],k:'t',s:['På alla fyra','Runda ryggen uppåt','Svanka mjukt, växla i takt med andningen'],t:''},
+child:{n:'Barnets position',m:'Rygg, axlar',d:[40,50,60],k:'t',s:['Sitt på hälarna','Sträck armarna framåt i golvet','Andas långt ner i magen'],t:''}
+};
+const STRETCH=['cat','ham','hip','pig','chest','child'];
+const D=[
+{d:'Mån',t:'Helkropp',i:'Hela kroppen i ett pass: tryck, ben, core och puls.',v:139,x:['push','sq','lun','dips','pl','mc']},
+{d:'Tis',t:'Överkropp',i:'Bröst, axlar, rygg och armar – med bord och stol som redskap.',v:1512,x:['push','row','pike','dia','dips','sup']},
+{d:'Ons',t:'Ben',i:'Lår, säte och vader. Avsluta med väggsittning.',v:3424,x:['sq','jsq','lun','sld','gb','calf','wall']},
+{d:'Tor',t:'Vila / stretch',i:'Aktiv återhämtning. Ett varv räcker, inga set.',v:4832,x:STRETCH,stretch:1},
+{d:'Fre',t:'Tabata HIIT',i:'20 s max, 10 s vila, 8 varv per övning. 1 minut vila mellan blocken.',v:5830,x:['jj','bur','mc','hk','jsq'],tabata:1},
+{d:'Lör',t:'Core',i:'Mage, sidor och ländrygg – kort och tätt.',v:7485,x:['hpl','pl','spl','bd','dbug','leg','tw']},
+{d:'Sön',t:'Vila / stretch',i:'Rörlighet inför nästa vecka. Ett varv.',v:8480,x:STRETCH,stretch:1}
+];
+const store={get(k,f){try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const today=(new Date().getDay()+6)%7;
+let lv=store.get('kv-lvl',0),cur=today,done=store.get('kv-done',{});
+const wkey=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-today);return m.getFullYear()+'-'+(m.getMonth()+1)+'-'+m.getDate()};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const dose=(k,day)=>{const e=E[k],v=e.d[lv];if(day.tabata)return'8 × 20 s';return(e.k==='t'?v+' s':v+' st')+(e.e||'')};
+const sets=day=>day.stretch?1:day.tabata?8:LV[lv].sets;
+
+const vid=(c,cls)=>`<video class="${cls}" src="v/${c}.mp4" poster="v/${c}.jpg" muted loop playsinline autoplay preload="metadata"></video>`;
+function clips(v){return`<div class="clips">${v.map(([c,l])=>`<figure>${vid(c,'cv')}<figcaption>${esc(l)}</figcaption></figure>`).join('')}</div>`}
+function renderLvl(){$('lvl').innerHTML=LV.map((l,i)=>`<button aria-pressed="${i===lv}" data-l="${i}">Nivå ${l.n}</button>`).join('')}
+function renderWeek(){const w=done[wkey()]||[];$('week').innerHTML=D.map((d,i)=>`<button data-d="${i}" aria-current="${i===cur}" class="${w.includes(i)?'done':''}"><b>${d.d}${i===today?' · idag':''}</b><span>${i+1}</span><small>${d.t}</small></button>`).join('')}
+function renderDay(){
+  const d=D[cur],s=sets(d),L=LV[lv];
+  const info=d.stretch?'1 varv · lugnt tempo':d.tabata?`${d.x.length} block à 4 min`:`${s} set · ${L.rest} s vila mellan set`;
+  $('day').innerHTML=`<div class="dhead"><div><h2>Dag ${cur+1}: ${d.t}</h2><p>${d.i}</p><div class="meta"><span>${info}</span><a class="vid" href="${VIDEO}?t=${d.v}">Se dagens del i videon ↗</a></div></div><button class="go" id="go">Starta passet</button></div>
+  <ol class="list">${d.x.map((k,i)=>{const e=E[k];return`<li><details class="ex"><summary><span class="num">${i+1}</span><span><h3>${e.n}</h3><span class="mus">${e.m}${e.v?' · <b class="vb">video</b>':''}</span></span><span class="dose">${dose(k,d)}<small>${d.stretch?'1 gång':d.tabata?'':'× '+s+' set'}</small></span></summary><div class="body">${e.v?clips(e.v):''}<ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol>${e.t?`<p class="tip">${e.t}</p>`:''}</div></details></li>`}).join('')}</ol>
+  <p class="note">Värm upp 5 minuter innan (armcirklar, höftcirklar, lätta knäböj). Muskelbränna är okej – ledsmärta är det inte. Länken öppnar videon vid rätt tidpunkt på YouTube.</p>`;
+  $('go').onclick=start;
+}
+function all(){renderLvl();renderWeek();renderDay()}
+$('lvl').onclick=e=>{const b=e.target.closest('button');if(!b)return;lv=+b.dataset.l;store.set('kv-lvl',lv);all()};
+$('week').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.d;all()};
+
+// ---------- spelare ----------
+let steps=[],si=0,left=0,tot=0,tick=null,ac=null,sound=true;
+function build(){
+  const d=D[cur],S=sets(d),out=[];
+  d.x.forEach((k,xi)=>{const e=E[k];
+    for(let s=1;s<=S;s++){
+      if(d.tabata){out.push({k,ph:`Block ${xi+1} · varv ${s}/8`,sec:20});if(s<8)out.push({rest:1,sec:10,nk:k});}
+      else{const two=e.e&&e.k==='t';out.push({k,ph:d.stretch?'Stretch':`Set ${s} av ${S}`,sec:e.k==='t'?e.d[lv]*(two?2:1):0,rep:e.k==='r'?e.d[lv]+(e.e||''):''});
+        if(s<S)out.push({rest:1,sec:LV[lv].rest,nk:k});}
+    }
+    const nx=d.x[xi+1];if(nx)out.push({rest:1,sec:d.stretch?10:d.tabata?60:LV[lv].rest,nk:nx});
+  });
+  return out;
+}
+function beep(f=880,ms=150){if(!sound||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}}
+function start(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}steps=build();si=0;$('player').classList.add('on');document.body.style.overflow='hidden';show()}
+function stop(){clearInterval(tick);$('player').classList.remove('on');document.body.style.overflow=''}
+function show(){
+  clearInterval(tick);const st=steps[si];if(!st)return finish();
+  const work=steps.filter(x=>!x.rest),wi=steps.slice(0,si+1).filter(x=>!x.rest).length;
+  $('pcount').textContent=`${wi} / ${work.length}`;$('pfill').style.width=(si/steps.length*100)+'%';
+  const e=E[st.rest?st.nk:st.k],ph=$('phase');
+  ph.textContent=st.rest?'Vila':st.ph;ph.className='phase'+(st.rest?' rest':'');
+  $('pname').textContent=st.rest?'Nästa: '+e.n:e.n;
+  $('pv').innerHTML=e.v?vid(e.v[0][0],''):'';$('player').classList.toggle('hasv',!!e.v);
+  $('cue').textContent=st.rest?'Andas, skaka loss, drick vatten.':e.s.join(' · ');
+  const nx=steps.slice(si+1).find(x=>!x.rest);$('pnext').textContent=nx&&!st.rest?'Därefter: '+E[nx.k].n:'';
+  if(st.sec){left=tot=st.sec;draw();$('main').textContent='Pausa';tick=setInterval(()=>{left--;if(left<=3&&left>0)beep(660,90);draw();if(left<=0){beep(st.rest?990:520,300);next()}},1000)}
+  else{$('big').textContent=st.rep.replace(' / ','/');$('arc').style.strokeDashoffset=0;$('main').textContent='Klar med setet'}
+}
+function draw(){$('big').textContent=left>59?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):left;$('arc').style.strokeDashoffset=282.7*(1-left/tot)}
+function next(){si++;show()}
+function finish(){
+  clearInterval(tick);const k=wkey();done[k]=done[k]||[];if(!done[k].includes(cur))done[k].push(cur);store.set('kv-done',done);
+  $('pfill').style.width='100%';$('phase').textContent='Klart';$('phase').className='phase';$('pname').textContent='Bra jobbat!';
+  $('big').textContent='✓';$('pv').innerHTML='';$('player').classList.remove('hasv');$('arc').style.strokeDashoffset=0;$('cue').textContent=`Dag ${cur+1} – ${D[cur].t} – är avbockad för veckan.`;$('pnext').textContent='';$('main').textContent='Stäng';renderWeek();
+}
+$('main').onclick=()=>{const st=steps[si];
+  if(!st)return stop();
+  if(!st.sec)return next();
+  if(tick){clearInterval(tick);tick=null;$('main').textContent='Fortsätt'}
+  else{$('main').textContent='Pausa';tick=setInterval(()=>{left--;if(left<=3&&left>0)beep(660,90);draw();if(left<=0){beep(st.rest?990:520,300);next()}},1000)}
+};
+$('skip').onclick=()=>{if(steps[si])next()};
+$('prev').onclick=()=>{if(si>0){si--;show()}};
+$('close').onclick=stop;
+$('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);$('snd').textContent=sound?'Ljud på':'Ljud av'};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('player').classList.contains('on'))stop()});
+all();
+}
+</script>
+</body>
+</html>
