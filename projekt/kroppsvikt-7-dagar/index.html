@@ -188,7 +188,7 @@ const MODE={week:{list:D,h1:'Calisthenics hemma – 7 dagar',p:'Veckoupplägget 
 const store={get(k,f){try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const today=(new Date().getDay()+6)%7;
 let lv=store.get('kv-lvl',0),mode=store.get('kv-mode','week')==='core'?'core':'week',cur=mode==='week'?today:0,done=store.get('kv-done',{});
-const L_=()=>MODE[mode].list,DAY=()=>L_()[cur],dkey=()=>(mode==='core'?'core-':'')+wkey();
+const REST=()=>mode==='core'?[60,45,30][lv]:LV[lv].rest,L_=()=>MODE[mode].list,DAY=()=>L_()[cur],dkey=()=>(mode==='core'?'core-':'')+wkey();
 const wkey=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-today);return m.getFullYear()+'-'+(m.getMonth()+1)+'-'+m.getDate()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -205,7 +205,7 @@ function renderWeek(){const w=done[dkey()]||[],L=L_();$('h1').textContent=MODE[m
   $('week').innerHTML=L.map((d,i)=>`<button data-d="${i}" aria-current="${i===cur}" class="${w.includes(i)?'done':''}"><b>${mode==='week'?d.d+(i===today?' · idag':''):'Pass'}</b><span>${mode==='week'?i+1:'ABC'[i]}</span><small>${d.t}</small></button>`).join('')}
 function renderDay(){
   const d=DAY(),s=sets(d),L=LV[lv];
-  const info=d.stretch?'1 varv · lugnt tempo':d.tabata?`${d.x.length} block à 4 min`:`${s} set · ${L.rest} s vila mellan set`;
+  const info=d.stretch?'1 varv · lugnt tempo':d.tabata?`${d.x.length} block à 4 min`:`${s} set · ${REST()} s vila mellan set`;
   $('day').innerHTML=`<div class="dhead"><div><h2>${mode==='week'?'Dag '+(cur+1):d.d}: ${d.t}</h2><p>${d.i}</p><div class="meta"><span>${info}</span>${d.v?`<a class="vid" href="${VIDEO}?t=${d.v}">Se dagens del i videon ↗</a>`:''}</div></div><button class="go" id="go">Starta passet</button></div>
   <ol class="list">${d.x.map((k,i)=>{const e=E[k];return`<li><details class="ex"><summary>${e.v?`<img class="th" src="v/${e.v[0][0]}.jpg" alt="" loading="lazy">`:`<span class="num">${i+1}</span>`}<span><h3>${e.n}</h3><span class="mus">${e.m}${e.v?' · <b class="vb">▶ video – tryck</b>':''}</span></span><span class="dose">${dose(k,d)}<small>${d.stretch?'1 gång':d.tabata?'':'× '+s+' set'}</small></span></summary><div class="body">${e.v?clips(e.v):''}<ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol>${e.t?`<p class="tip">${e.t}</p>`:''}</div></details></li>`}).join('')}</ol>
   ${mode==='core'?SIX:''}<p class="note">Värm upp 5 minuter innan (armcirklar, höftcirklar, lätta knäböj). Muskelbränna är okej – ledsmärta är det inte. Länken öppnar videon vid rätt tidpunkt på YouTube.</p>`;
@@ -224,9 +224,9 @@ function build(){
     for(let s=1;s<=S;s++){
       if(d.tabata){out.push({k,ph:`Block ${xi+1} · varv ${s}/8`,sec:20});if(s<8)out.push({rest:1,sec:10,nk:k});}
       else{const two=e.e&&e.k==='t';out.push({k,ph:d.stretch?'Stretch':`Set ${s} av ${S}`,sec:e.k==='t'?e.d[lv]*(two?2:1):0,rep:e.k==='r'?e.d[lv]+(e.e||''):''});
-        if(s<S)out.push({rest:1,sec:LV[lv].rest,nk:k});}
+        if(s<S)out.push({rest:1,sec:REST(),nk:k});}
     }
-    const nx=d.x[xi+1];if(nx)out.push({rest:1,sec:d.stretch?10:d.tabata?60:LV[lv].rest,nk:nx});
+    const nx=d.x[xi+1];if(nx)out.push({rest:1,sec:d.stretch?10:d.tabata?60:REST(),nk:nx});
   });
   return out;
 }
