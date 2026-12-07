@@ -1,5 +1,5 @@
 // Service worker: appen fungerar offline, och kartrutor du redan tittat på sparas för användning utan täckning.
-const APP = 'feskapp-app-v3', TILES = 'feskapp-tiles-v1', MAX_TILES = 3000;
+const APP = 'feskapp-app-v4', TILES = 'feskapp-tiles-v1', MAX_TILES = 3000;
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'supa.js', 'account.js', 'db.js', 'exif.js', 'manifest.json', 'icon.svg',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',

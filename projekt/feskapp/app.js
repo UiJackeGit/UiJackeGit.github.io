@@ -294,6 +294,7 @@ async function showPlace(id) {
       <button class="btn primary" id="spEdit">Redigera</button>
       <button class="btn" id="spGo">Visa på kartan</button>
       <button class="btn" id="spCopy">Kopiera position</button>
+      <a class="btn" id="spSvv" href="https://geokatalog.sjofartsverket.se/kartvisarefyren/" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Visa i Sjöfartsverkets sjökort</a>
     </div>`);
   const box = $('spThumbs');
   for (const pid of p.photos || []) {
@@ -309,6 +310,7 @@ async function showPlace(id) {
     box.append(fig);
   }
   $('spEdit').onclick = () => editPlace(p, false);
+  $('spSvv').addEventListener('click', () => openSvv(p.lat, p.lon, p.name || 'Platsen'));
   $('spGo').onclick = () => { settings.follow = false; btnLocate.classList.remove('on'); map.setView([p.lat, p.lon], Math.max(map.getZoom(), 15)); };
   $('spCopy').onclick = () => navigator.clipboard.writeText(fmtPos(p.lat, p.lon)).then(() => toast('Position kopierad'), () => toast(fmtPos(p.lat, p.lon)));
 }
@@ -331,6 +333,19 @@ $('photoIn').onchange = async e => {
   toast('Bilden saknar GPS – välj platsen på kartan');
   beginPlacing((lat, lon) => editPlace({ ...base, lat, lon }, true, files));
 };
+
+
+// ---------- Öppna Sjöfartsverkets officiella sjökort (kartvisaren Fyren) ----------
+// Kartvisaren tar inte emot position i länken, så positionen kopieras för att hitta rätt ställe.
+function openSvv(lat, lon, label) {
+  const pos = fmtPos(lat, lon);
+  const done = () => toast(`${label} ${pos} är kopierad. Leta upp platsen i Sjöfartsverkets sjökort.`);
+  try { navigator.clipboard.writeText(pos).then(done, () => toast(`${label}: ${pos}`)); } catch { toast(`${label}: ${pos}`); }
+}
+$('btnSvv').addEventListener('click', () => {
+  if (fix && settings.follow) return openSvv(fix.lat, fix.lon, 'Din position');
+  const c = map.getCenter(); openSvv(c.lat, c.lng, 'Kartans mitt');
+});
 
 // ---------- Lista med filter och sök ----------
 let listFilter = 'alla', listQuery = '';
