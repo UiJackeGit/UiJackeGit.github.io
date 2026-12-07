@@ -22,6 +22,7 @@ h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margi
 button,input,textarea{font:inherit;color:inherit}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
 .btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+a.btn{color:var(--ink)}
 .btn.pri{background:var(--mag);border-color:var(--mag);color:#fff}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
 .btn.danger{color:#c62828}
@@ -98,6 +99,8 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:600;font-size:14p
 .ch:has(input:checked){border-color:var(--mag);background:light-dark(#fbe6f2,#3a1530)}.ch:has(input:checked) .sym{background:var(--mag);color:#fff}.ch:has(input:focus-visible){outline:3px solid var(--org)}
 .info{white-space:pre-line}
 .score{font:800 clamp(48px,12vw,72px)/1 "Barlow Condensed",sans-serif;color:var(--mag)}.score small{font-size:24px;color:var(--ink)}
+.linkb{all:unset;cursor:pointer;color:var(--mag);text-decoration:underline;font-size:14px}.linkb:focus-visible{outline:3px solid var(--org)}
+.acct details summary{cursor:pointer;min-height:32px}
 .acct{margin:26px 0 8px;padding:16px;border:1.5px dashed var(--mag);border-radius:14px;background:var(--card)}.acct h3{font-size:24px}
 .acct .ocode{font:600 22px/1.2 ui-monospace,monospace;letter-spacing:.04em;margin:10px 0;white-space:nowrap}
 .boardbox{max-width:560px;margin:18px auto;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}.boardbox h3{font-size:26px;margin-bottom:2px}
@@ -135,7 +138,7 @@ fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:600;font-size:14p
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -182,43 +185,125 @@ const getOwner=()=>{try{return localStorage.getItem(OKEY)||''}catch(e){return ''
 const setOwner=v=>{try{v?localStorage.setItem(OKEY,v):localStorage.removeItem(OKEY)}catch(e){}};
 const fmtCode=c=>c.toLowerCase().replace(/[^a-z0-9]/g,'').replace(/(.{4})(?=.)/g,'$1-');
 function newCode(){const A='abcdefghjkmnpqrstuvwxyz23456789',b=new Uint8Array(12);crypto.getRandomValues(b);return fmtCode([...b].map(x=>A[x%A.length]).join(''))}
-/* ---------- inloggning (e-post) + personlig kod ---------- */
-const sbc=(()=>{try{return window.supabase?.createClient?supabase.createClient(SB,SBKEY,{auth:{flowType:'implicit',detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}}):null}catch(e){return null}})();
-let session=null;
+/* ---------- konto (som FeskApp): användarnamn, e-post, lösenord ---------- */
+const sbc=(()=>{try{return window.supabase?.createClient?supabase.createClient(SB,SBKEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'skattjakt-auth'}}):null}catch(e){return null}})();
+let session=null,me=null;
 const loggedIn=()=>!!session?.access_token;
+const USERNAME_RE=/^[A-Za-z0-9_.\-åäöÅÄÖ]{2,24}$/;
+const MSG=[[/invalid login credentials/i,'Fel e-post eller lösenord.'],[/email not confirmed/i,'Bekräfta din e-post först – klicka på länken i mejlet från Skattjakt.'],[/banned/i,'Kontot är spärrat. Kontakta administratören.'],
+ [/already registered|already been registered|user_already_exists/i,'Det finns redan ett konto med den e-postadressen.'],[/password should be at least|weak_password|at least \d+ characters/i,'Lösenordet måste ha minst 8 tecken.'],
+ [/invalid.*email|unable to validate email/i,'Ange en giltig e-postadress.'],[/not authorized|email_address_not_authorized/i,'Den här adressen kan inte få mejl än – appens e-posttjänst är inte kopplad.'],
+ [/rate limit|too many|over_email_send_rate_limit/i,'För många försök just nu. Vänta en stund och försök igen.'],[/same.*password|different from the old/i,'Det nya lösenordet måste skilja sig från det gamla.'],
+ [/failed to fetch|network/i,'Ingen kontakt med servern. Kontrollera uppkopplingen.'],[/profiles_username_lower|duplicate key/i,'Användarnamnet är upptaget.']];
+const sv=err=>{const m=String(err&&(err.message||err.error_description||err)||'Något gick fel.');for(const [re,t] of MSG)if(re.test(m))return t;return m};
+async function must(p){const {data,error}=await p;if(error)throw new Error(sv(error));return data}
+const homeIf=()=>{if(S.view==='home')renderHome()};
+async function refreshMe(){
+  if(!sbc||!loggedIn()){me=null;homeIf();return null}
+  const {data,error}=await sbc.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+  const p=error?null:data;
+  if(p&&p.blocked){await sbc.auth.signOut().catch(()=>{});me=null;S.acctMsg='Kontot är spärrat. Kontakta administratören.';homeIf();return null}
+  me=p;if(p&&p.must_change_password)S.av='force';else if(S.av==='force')S.av=null;homeIf();return p;
+}
 async function claimAll(code){
   const items=hunts.filter(h=>h.cloudId&&h.editKey&&h.editKey!=='auth'&&!h.player).map(h=>({id:h.cloudId,key:h.editKey}));
-  if(loggedIn()){await api('rpc/claim_for_user',{p_items:items,p_code:getOwner()||null});if(getOwner()){const c=getOwner();hunts.forEach(h=>{if(h.editKey===c)h.editKey='auth'});setOwner('');save(KEY,hunts)}}
+  if(loggedIn()){await api('rpc/claim_for_user',{p_items:items,p_code:getOwner()||null});items.forEach(it=>{const h=hunts.find(x=>x.cloudId===it.id);if(h)h.editKey='auth'});
+    if(getOwner()){const c=getOwner();hunts.forEach(h=>{if(h.editKey===c)h.editKey='auth'});setOwner('')}save(KEY,hunts)}
   else if(code&&items.length)await api('rpc/claim_hunts',{p_owner:code,p_items:items});
   for(const h of hunts.filter(h=>!h.cloudId&&!h.player&&!h.sample&&h.stations.length))await publish(h);
 }
 async function syncMine(quiet){
-  const code=getOwner();if(!loggedIn()&&!code)return;if(!quiet){S.acctMsg='Hämtar dina jakter…';renderHome()}
+  const code=getOwner();if(!loggedIn()&&!code)return;if(!quiet){S.acctMsg='Hämtar dina jakter…';homeIf()}
   try{const rows=loggedIn()?await api('rpc/my_hunts_user',{}):await api('rpc/my_hunts',{p_owner:code});let added=0;
     for(const r of rows){const data=clean(r.data);let h=hunts.find(x=>x.cloudId===r.id&&!x.player);
       if(h){if(S.hunt!==h)Object.assign(h,data)}else{hunts.unshift({id:uid(),cloudId:r.id,editKey:loggedIn()?'auth':code,...data});added++}
       hunts=hunts.filter(x=>!(x.player&&x.cloudId===r.id))}
     hunts=hunts.filter(x=>!(x.sample&&!x.cloudId&&hunts.some(y=>y!==x&&y.cloudId&&y.name===x.name)));
-    save(KEY,hunts);S.acctMsg=quiet?S.acctMsg:rows.length?`Klart! ${rows.length} ${rows.length===1?'jakt':'jakter'} i molnet${added?`, ${added} ${added===1?'ny':'nya'} hämtades hit`:''}.`:'Inga jakter är kopplade till kontot än.';
+    save(KEY,hunts);if(!quiet)S.acctMsg=rows.length?`Klart! ${rows.length} ${rows.length===1?'jakt':'jakter'} i molnet${added?`, ${added} ${added===1?'ny':'nya'} hämtades hit`:''}.`:'Inga jakter är kopplade till kontot än.';
   }catch(e){if(!quiet)S.acctMsg='Kunde inte hämta – kontrollera nätet och försök igen.'}
-  if(S.view==='home')renderHome();
+  homeIf();
 }
+const fld=(id,label,attrs)=>`<label for="${id}">${label}</label><input id="${id}" ${attrs}>`;
+const errP='<p class="msg bad err" role="alert" hidden></p>';
+function pwForm(mode){const cur=mode!=='recovery';
+  return `<form id="cF" data-mode="${mode}">${mode==='force'?'<p class="tag">Du loggade in med ett tillfälligt lösenord. Välj ett eget innan du fortsätter.</p>':''}
+    <input type="text" value="${esc(me?.email||'')}" autocomplete="username" hidden>
+    ${cur?fld('cCur',mode==='force'?'Tillfälligt lösenord':'Nuvarande lösenord','type="password" autocomplete="current-password" required'):''}
+    ${fld('cNew','Nytt lösenord','type="password" autocomplete="new-password" required minlength="8"')}${fld('cNew2','Upprepa nytt lösenord','type="password" autocomplete="new-password" required minlength="8"')}
+    ${errP}<div class="row" style="margin-top:12px"><button class="btn pri sm">Spara lösenord</button>${mode==='change'?'<button type="button" class="btn sm" data-a="profile">Tillbaka</button>':''}</div></form>`}
 function acctBox(){
-  const code=getOwner(),msg=S.acctMsg?`<p class="tag" role="status">${esc(S.acctMsg)}</p>`:'';
-  if(loggedIn())return `<section class="acct"><h3>Mitt konto</h3><p class="tag">Inloggad som <b>${esc(session.user?.email||'')}</b>. Dina jakter sparas i molnet och kan redigeras när du loggar in på en annan enhet.</p>
-    <div class="row"><button class="btn sm pri" data-acct="sync">Hämta mina jakter</button><button class="btn sm danger" data-acct="out">${S.acctAsk?'Säkert? Logga ut':'Logga ut'}</button></div>${msg}</section>`;
-  const mail=sbc?`<form id="mailF" class="row" style="margin-top:10px"><label for="em" class="vh">E-post</label><input id="em" type="email" inputmode="email" autocomplete="email" placeholder="din@epost.se" style="flex:1 1 200px" value="${esc(S.mail||'')}"><button class="btn sm pri">Skicka inloggningslänk</button></form>`:'<p class="tag">Inloggningen kunde inte laddas – kontrollera nätet.</p>';
-  if(code)return `<section class="acct"><h3>Logga in</h3><p class="tag">Logga in med e-post så flyttas jakterna från din personliga kod till kontot.</p>${mail}
-    <details style="margin-top:12px"><summary class="tag">Min personliga kod</summary><div class="ocode">${S.showCode?esc(code):'••••-••••-••••'}</div>
-    <div class="row"><button class="btn sm" data-acct="show">${S.showCode?'Dölj':'Visa koden'}</button><button class="btn sm" data-acct="copy">Kopiera</button><button class="btn sm" data-acct="sync">Hämta mina jakter</button><button class="btn sm danger" data-acct="out">${S.acctAsk?'Säkert? Glöm koden':'Glöm koden här'}</button></div></details>${msg}</section>`;
-  return `<section class="acct"><h3>Logga in</h3><p class="tag">Logga in med e-post så sparas dina jakter i molnet och kan redigeras från flera enheter. Du får en länk i mejlet – öppna den på den här enheten. Spelare behöver aldrig logga in.</p>${mail}
-    <details style="margin-top:12px" ${S.acctEnter?'open':''}><summary class="tag">Har du en personlig kod i stället?</summary>
-    <form id="codeF" class="row" style="margin-top:10px"><label for="ci" class="vh">Din kod</label><input id="ci" placeholder="xxxx-xxxx-xxxx" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 180px"><button class="btn sm">Använd koden</button></form></details>${msg}</section>`;
+  const msg=S.acctMsg?`<p class="tag" role="status">${esc(S.acctMsg)}</p>`:'';
+  if(!sbc)return `<section class="acct"><h3>Konto</h3><p class="tag">Inloggningen kunde inte laddas – kontrollera nätet och ladda om sidan.</p></section>`;
+  if(loggedIn()&&me){const v=S.av;
+    if(v==='force'||v==='recovery'||v==='change')return `<section class="acct"><h3>${v==='recovery'?'Välj nytt lösenord':'Byt lösenord'}</h3>${pwForm(v)}${msg}</section>`;
+    if(v==='delete')return `<section class="acct"><h3>Ta bort konto?</h3><p>Kontot <b>${esc(me.username)}</b> tas bort för gott, med alla jakter som sparats i kontot. Spelare kan då inte längre öppna dem.</p>
+      <form id="dF"><input type="text" value="${esc(me.email)}" autocomplete="username" hidden>${fld('dPw','Bekräfta med ditt lösenord','type="password" autocomplete="current-password" required')}${errP}
+      <div class="row" style="margin-top:12px"><button class="btn sm danger">Ta bort mitt konto</button><button type="button" class="btn sm" data-a="profile">Avbryt</button></div></form></section>`;
+    return `<section class="acct"><h3>${esc(me.username)}</h3><p class="tag">${esc(me.email)}${me.role==='admin'?' · <b>Administratör</b>':''} · medlem sedan ${esc(new Date(me.created_at).toLocaleDateString('sv-SE',{dateStyle:'long'}))}</p>
+      <p class="tag">Dina jakter sparas i kontot och följer med när du loggar in på en annan enhet.</p>
+      <div class="row"><button class="btn sm pri" data-a="sync">Hämta mina jakter</button>${me.role==='admin'?'<a class="btn sm" style="display:inline-grid;place-items:center;text-decoration:none" href="admin.html">Öppna admin</a>':''}</div>
+      <form id="uF" class="row" style="margin-top:12px"><label for="uName" class="vh">Användarnamn</label><input id="uName" value="${esc(me.username)}" autocomplete="username" maxlength="24" style="flex:1 1 160px"><button class="btn sm">Spara namn</button></form>${errP}
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-a="change">Byt lösenord</button><button class="btn sm" data-a="out">Logga ut</button><button class="btn sm danger" data-a="delete">Ta bort konto</button></div>${msg}</section>`}
+  if(loggedIn()&&!me)return `<section class="acct"><h3>Konto</h3><p class="tag">Hämtar din profil…</p><div class="row"><button class="btn sm" data-a="out">Logga ut</button></div>${msg}</section>`;
+  const v=S.av||'login';
+  if(v==='forgot')return `<section class="acct"><h3>Glömt lösenord</h3><form id="fF"><p class="tag">Skriv din e-post så skickar vi en länk där du väljer ett nytt lösenord.</p>
+    ${fld('fEmail','E-post',`type="email" autocomplete="email" required value="${esc(S.mail||'')}"`)}${errP}
+    <div class="row" style="margin-top:12px"><button class="btn sm pri">Skicka länk</button><button type="button" class="btn sm" data-a="login">Tillbaka</button></div></form>${msg}</section>`;
+  if(v==='sent')return `<section class="acct"><h3>Kolla din e-post</h3>${msg}<div class="row"><button class="btn sm" data-a="login">Tillbaka till inloggning</button></div></section>`;
+  const login=v!=='register',code=getOwner();
+  return `<section class="acct"><h3>${login?'Logga in':'Skapa konto'}</h3><p class="tag">Med ett konto sparas dina jakter i molnet och kan redigeras från flera enheter. Spelare behöver aldrig logga in.</p>
+    <div class="seg" role="tablist"><button class="btn sm" role="tab" data-a="login" aria-pressed="${login}">Logga in</button><button class="btn sm" role="tab" data-a="register" aria-pressed="${!login}">Skapa konto</button></div>
+    <form id="aF" data-mode="${login?'login':'register'}" novalidate>
+      ${login?'':fld('aUser','Användarnamn','autocomplete="username" required minlength="2" maxlength="24" placeholder="t.ex. skattletaren"')}
+      ${fld('aEmail','E-post',`type="email" autocomplete="email" required value="${esc(S.mail||'')}"`)}
+      ${fld('aPw','Lösenord',`type="password" autocomplete="${login?'current-password':'new-password'}" required minlength="8"`)}
+      ${login?'<p style="margin:8px 0 0"><button type="button" class="linkb" data-a="forgot">Glömt lösenordet?</button></p>':'<p class="tag">Minst 8 tecken.</p>'}
+      ${errP}<div class="row" style="margin-top:12px"><button class="btn pri sm">${login?'Logga in':'Skapa konto'}</button></div></form>
+    ${code?`<details style="margin-top:12px"><summary class="tag">Min personliga kod (äldre)</summary><div class="ocode">${S.showCode?esc(code):'••••-••••-••••'}</div>
+      <div class="row"><button class="btn sm" data-acct="show">${S.showCode?'Dölj':'Visa koden'}</button><button class="btn sm" data-acct="copy">Kopiera</button><button class="btn sm" data-acct="sync">Hämta mina jakter</button></div>
+      <p class="tag">Logga in eller skapa konto så flyttas jakterna från koden till kontot.</p></details>`
+    :`<details style="margin-top:12px"><summary class="tag">Har du en personlig kod (äldre)?</summary><form id="codeF" class="row" style="margin-top:10px"><label for="ci" class="vh">Din kod</label><input id="ci" placeholder="xxxx-xxxx-xxxx" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1 1 180px"><button class="btn sm">Använd koden</button></form></details>`}${msg}</section>`;
 }
+async function runForm(f,fn){const err=f.parentNode.querySelector('.err')||f.querySelector('.err'),btn=f.querySelector('button:not([type=button])');
+  if(err){err.hidden=true;err.textContent=''}if(btn)btn.disabled=true;
+  try{await fn()}catch(x){const e2=document.querySelector('.acct .err');if(e2){e2.textContent=x.message;e2.hidden=false}}finally{if(btn&&btn.isConnected)btn.disabled=false}}
+async function signedOutCleanup(msg){session=null;me=null;S.av=null;hunts=hunts.filter(h=>h.editKey!=='auth');save(KEY,hunts);S.acctMsg=msg;homeIf()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||!sbc)return;const a=b.dataset.a;
+  if(['login','register','forgot','profile','change','delete'].includes(a)){S.av=a==='profile'?null:a;S.acctMsg='';renderHome();setTimeout(()=>$('.acct input:not([hidden])')?.focus(),20);return}
+  if(a==='sync'){claimAll().catch(()=>{}).then(()=>syncMine(false));return}
+  if(a==='out'){sbc.auth.signOut().catch(()=>{}).finally(()=>signedOutCleanup('Du är utloggad. Jakterna finns kvar i kontot.'));return}
+});
+document.addEventListener('submit',e=>{const f=e.target;if(!['aF','fF','cF','dF','uF'].includes(f.id))return;e.preventDefault();
+  if(f.id==='aF')runForm(f,async()=>{const email=$('#aEmail').value.trim().toLowerCase(),password=$('#aPw').value;S.mail=email;
+    if(f.dataset.mode==='login'){if(!email||!password)throw new Error('Fyll i e-post och lösenord.');
+      await must(sbc.auth.signInWithPassword({email,password}));session=(await sbc.auth.getSession()).data.session;const p=await refreshMe();if(!p)return;
+      S.acctMsg=p.must_change_password?'':`Välkommen tillbaka, ${p.username}!`;homeIf();return}
+    if(password.length<8)throw new Error('Lösenordet måste ha minst 8 tecken.');
+    const username=$('#aUser').value.trim();
+    if(!USERNAME_RE.test(username))throw new Error('Användarnamnet ska vara 2–24 tecken: bokstäver, siffror, punkt, bindestreck eller understreck.');
+    if(!(await must(sbc.rpc('username_available',{name:username}))))throw new Error('Användarnamnet är upptaget.');
+    const data=await must(sbc.auth.signUp({email,password,options:{data:{username},emailRedirectTo:BASE}}));
+    if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0)throw new Error('Det finns redan ett konto med den e-postadressen.');
+    if(!data.session){S.av='sent';S.acctMsg=`Vi har skickat ett mejl till ${email}. Klicka på länken i mejlet för att aktivera kontot, sedan kan du logga in. Hittar du det inte? Titta i skräpposten.`;homeIf();return}
+    session=data.session;const p=await refreshMe();S.acctMsg=`Kontot är skapat. Välkommen, ${p?p.username:username}!`;homeIf()});
+  if(f.id==='fF')runForm(f,async()=>{const em=$('#fEmail').value.trim().toLowerCase();S.mail=em;await must(sbc.auth.resetPasswordForEmail(em,{redirectTo:BASE}));
+    S.av='sent';S.acctMsg=`Om det finns ett konto för ${em} har vi skickat en länk. Öppna den på den här enheten för att välja nytt lösenord.`;homeIf()});
+  if(f.id==='cF')runForm(f,async()=>{const mode=f.dataset.mode,n1=$('#cNew').value,n2=$('#cNew2').value;
+    if(n1.length<8)throw new Error('Lösenordet måste ha minst 8 tecken.');if(n1!==n2)throw new Error('De nya lösenorden är inte likadana.');
+    if(mode!=='recovery'){const {error}=await sbc.auth.signInWithPassword({email:me.email,password:$('#cCur').value});if(error)throw new Error(mode==='force'?'Det tillfälliga lösenordet stämmer inte.':'Nuvarande lösenord stämmer inte.')}
+    await must(sbc.auth.updateUser({password:n1}));S.av=null;await refreshMe();S.acctMsg='Lösenordet är bytt.';homeIf()});
+  if(f.id==='dF')runForm(f,async()=>{const {error}=await sbc.auth.signInWithPassword({email:me.email,password:$('#dPw').value});if(error)throw new Error('Lösenordet stämmer inte.');
+    await must(sbc.rpc('delete_my_account'));await sbc.auth.signOut({scope:'local'}).catch(()=>{});
+    hunts=hunts.filter(h=>h.editKey!=='auth');signedOutCleanup('Kontot är borttaget.')});
+  if(f.id==='uF')runForm(f,async()=>{await must(sbc.rpc('set_username',{name:$('#uName').value.trim()}));await refreshMe();S.acctMsg='Användarnamnet är sparat.';homeIf()});
+});
 if(sbc)sbc.auth.onAuthStateChange((ev,s)=>{const was=loggedIn();session=s||null;
-  if(session&&!was&&(ev==='SIGNED_IN'||ev==='INITIAL_SESSION')){if(ev==='SIGNED_IN')S.acctMsg='Du är inloggad. Sparar och hämtar dina jakter…';
-    setTimeout(()=>claimAll().catch(()=>{}).then(()=>syncMine(ev!=='SIGNED_IN')),0)}
-  if(S.view==='home')setTimeout(renderHome,0)});
+  if(ev==='PASSWORD_RECOVERY'){S.av='recovery';setTimeout(refreshMe,0);return}
+  if(ev==='SIGNED_OUT'){me=null;homeIf();return}
+  if(session&&!was){const confirmed=/type=signup|type=email/.test(location.hash+location.search);
+    setTimeout(async()=>{const p=await refreshMe();if(!p)return;if(confirmed)S.acctMsg=`E-posten är bekräftad. Välkommen, ${p.username}!`;
+      await claimAll().catch(()=>{});await syncMine(true)},0)}
+  homeIf()});
 const clean=o=>({mode:MODE(o),name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),treasureImg:okImg(o.treasureImg),
   stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),title:String(s.title||''),opts:(Array.isArray(s.opts)?s.opts:[]).slice(0,4).map(x=>String(x??'')),ok:Math.min(3,Math.max(0,+s.ok||0)),img:okImg(s.img),r:Math.max(5,+s.r||30)}))});
 function qrMods(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=[];for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))m.push([x,y]);return{n,m}}
@@ -444,13 +529,10 @@ document.addEventListener('click',e=>{
   if(b.id==='nextB'){advance();return}
   if(d.board){S.board=S.board===d.board?null:d.board;renderHome();if(S.board)loadBoard(byId(d.board),'#cardBoard');return}
   if(d.acct){const a=d.acct;
-    if(a==='new'){const c=newCode();setOwner(c);S.showCode=true;S.acctMsg='Koden är skapad – spara den någonstans säkert. Sparar dina jakter…';renderHome();
-      claimAll(c).then(()=>{S.acctMsg='Koden är skapad och dina jakter är sparade. Spara koden någonstans säkert!';renderHome()},()=>{S.acctMsg='Koden är skapad, men alla jakter kunde inte sparas än. Tryck "Hämta mina jakter" senare.';renderHome()});return}
     if(a==='enter'){S.acctEnter=!S.acctEnter;S.acctMsg='';renderHome();setTimeout(()=>$('#ci')?.focus(),20);return}
     if(a==='show'){S.showCode=!S.showCode;renderHome();return}
     if(a==='copy'){navigator.clipboard?.writeText(getOwner()).then(()=>{S.acctMsg='Koden är kopierad.';renderHome()},()=>{S.showCode=true;S.acctMsg='Markera och kopiera koden ovan.';renderHome()});return}
     if(a==='sync'){claimAll(getOwner()).catch(()=>{}).then(()=>syncMine(false));return}
-    if(a==='out'&&loggedIn()){if(!S.acctAsk){S.acctAsk=true;renderHome();return}S.acctAsk=false;sbc.auth.signOut().catch(()=>{}).finally(()=>{session=null;hunts=hunts.filter(h=>h.editKey!=='auth');save(KEY,hunts);S.acctMsg='Utloggad. Jakterna finns kvar i molnet – logga in igen för att hämta dem.';renderHome()});return}
     if(a==='out'){if(!S.acctAsk){S.acctAsk=true;renderHome();return}const c=getOwner();setOwner('');S.acctAsk=false;S.showCode=false;
       hunts=hunts.filter(h=>h.editKey!==c);save(KEY,hunts);S.acctMsg='Utloggad. Jakterna finns kvar i molnet – logga in med koden för att hämta dem igen.';renderHome();return}
     return}
@@ -477,14 +559,6 @@ document.addEventListener('click',e=>{
   if(b.id==='reset'||b.id==='restart'){prog[S.hunt.id]={idx:0,t0:Date.now()};save(PKEY,prog);S.wrong='';S.hint=false;render();fit([[S.hunt.stations[0].lat,S.hunt.stations[0].lng]]);return}
 });
 document.addEventListener('submit',e=>{
-  if(e.target.id==='mailF'){e.preventDefault();const em=$('#em').value.trim(),btn=e.target.querySelector('button');S.mail=em;
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){S.acctMsg='Skriv en giltig e-postadress.';renderHome();return}
-    btn.disabled=true;btn.textContent='Skickar…';
-    sbc.auth.signInWithOtp({email:em,options:{emailRedirectTo:BASE}}).then(({error})=>{
-      if(!error)S.acctMsg=`Kolla din mejl (${em}), även skräpposten. Öppna länken på den här enheten.`;
-      else if(error.code==='email_address_not_authorized'||/not authorized/i.test(error.message))S.acctMsg='Den här adressen kan inte få mejl än. Appens ägare behöver koppla en e-posttjänst i Supabase.';
-      else if(error.status===429||/rate limit/i.test(error.message))S.acctMsg='För många inloggningsmejl just nu. Vänta en stund och försök igen.';
-      else S.acctMsg='Kunde inte skicka mejlet: '+error.message;renderHome()},()=>{S.acctMsg='Kunde inte skicka – kontrollera nätet.';renderHome()});return}
   if(e.target.id==='codeF'){e.preventDefault();const raw=$('#ci').value,c=fmtCode(raw);
     if(c.replace(/-/g,'').length<12){S.acctMsg='Koden ska ha 12 tecken, t.ex. k7mp-2xqa-9fhe.';renderHome();return}
     setOwner(c);S.acctEnter=false;claimAll(c).catch(()=>{}).then(()=>syncMine(false));return}
