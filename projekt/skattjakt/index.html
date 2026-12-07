@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skattjakt</title>
+<meta name="claude:search" content="En skattjaktsapp där man sätter ut kontroller på en karta, skriver en klurig fråga vid varje kontroll och låter rätt svar avslöja nästa position. Spelaren går med GPS från kontroll till kontroll och hittar till sist skatten. Ser ut som en orienteringskarta med magentafärgade kontrollringar, liknar en tipspromenad eller geocaching.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE: lekfull men tydlig, som en orienteringsklubb som ordnar barnkalas
+   IDEA: en orienteringskarta med bana – start-triangel, numrerade kontrollringar, dubbelring vid mål
+   PICTURE: kartan själv med banan i magenta, stor och överst
+   COLOUR and TYPE: vitt papper, skogsgrönt, banmagenta, kontrollflagg-orange; Barlow Condensed + Barlow
+   LAYOUT: karta + panel; på mobil karta överst och panel under */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf4,#121410);--ink:light-dark(#1b1f17,#eceee6);--mute:light-dark(#5d6356,#a4ab9b);--card:light-dark(#fff,#1b1e17);--line:light-dark(#dcd9cb,#30352b);--forest:light-dark(#cfe6bd,#24341e);--mag:light-dark(#b5127a,#ff6bbf);--org:#f26b1d;--ok:light-dark(#2f7d32,#7bd17f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+.btn.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.danger{color:#c62828}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px);border-bottom:2px solid var(--mag);background:var(--card)}
+header h1{font-size:28px;font-weight:800;display:flex;align-items:center;gap:8px}
+header .sp{flex:1}
+#crumb{color:var(--mute);font-size:14px}
+</style>
+<header>
+  <h1><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3 L24 22 H2 Z" fill="none" stroke="var(--mag)" stroke-width="3"/></svg>Skattjakt</h1>
+  <span id="crumb"></span><span class="sp"></span>
+  <button class="btn sm" id="homeBtn" hidden>Mina jakter</button>
+</header>
+
+<style>
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 420px}
+.stage.nomap{grid-template-columns:minmax(0,1fr)}
+.stage.nomap #mapWrap{display:none}
+#mapWrap{position:relative;min-height:340px}
+#map{position:absolute;inset:0;background-color:light-dark(#fdfbf0,#1a1c15);background-image:repeating-radial-gradient(circle at 30% 40%,transparent 0 22px,light-dark(#d9a66a55,#8a603355) 22px 23.5px),repeating-radial-gradient(circle at 80% 75%,transparent 0 30px,light-dark(#d9a66a44,#8a603344) 30px 31.5px)}
+.leaflet-container{font:inherit}
+#mapNote{position:absolute;left:10px;right:10px;bottom:10px;z-index:500;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;box-shadow:0 4px 14px #0002}
+#mapNote:empty{display:none}
+.panel{padding:18px max(3vw,16px) 32px;overflow:auto;border-left:1.5px solid var(--line);max-height:calc(100vh - 62px)}
+.stage.nomap .panel{border:0;max-width:880px;width:100%;margin:0 auto;max-height:none}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr);grid-template-rows:52vh auto}.panel{border-left:0;border-top:2px solid var(--mag);max-height:none}}
+.pin{background:none;border:0}
+</style>
+<main class="stage nomap" id="stage">
+  <div id="mapWrap"><div id="map"></div><div id="mapNote"></div></div>
+  <section class="panel" id="panel"><p>Laddar…</p></section>
+</main>
+
+<style>
+.lead{color:var(--mute);margin:6px 0 18px}
+.hunts{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin:16px 0}
+.hunt{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.hunt h3{font-size:24px}
+.hunt .meta{color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{font-size:13px;color:var(--mute)}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input,textarea{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg)}
+textarea{min-height:76px;resize:vertical}
+.st{border:1.5px solid var(--line);border-radius:12px;background:var(--card);margin:10px 0}
+.st>button.hd{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;width:100%;padding:10px 12px;cursor:pointer;min-height:48px}
+.st>button.hd:focus-visible{outline:3px solid var(--org)}
+.st.sel{border-color:var(--mag)}
+.st .bd{padding:0 12px 14px}
+.num{flex:none;width:30px;height:30px;border-radius:50%;border:3px solid var(--mag);display:grid;place-items:center;font:800 15px "Barlow Condensed",sans-serif;color:var(--mag)}
+.st .q{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coords{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.empty{border:2px dashed var(--line);border-radius:12px;padding:16px;color:var(--mute);text-align:center}
+.code{font-family:ui-monospace,monospace;font-size:13px;min-height:110px}
+.msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-weight:600}
+.msg.bad{background:light-dark(#fde7e7,#3a1717);color:light-dark(#a11,#ff9b9b)}
+.msg.good{background:light-dark(#e3f4e1,#15301a);color:var(--ok)}
+</style>
+
+<style>
+.nav{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:var(--forest);border-radius:16px;padding:16px;margin:12px 0}
+.compass{width:96px;height:96px;border-radius:50%;background:var(--card);border:3px solid var(--ink);position:relative}
+.compass b{position:absolute;top:2px;left:50%;transform:translateX(-50%);font:800 13px "Barlow Condensed"}
+.compass svg{position:absolute;inset:12px;transition:transform .6s ease}
+.dist{font:800 clamp(40px,9vw,56px)/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.dist small{font-size:20px}
+.prog{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}
+.prog i{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--mag);display:block}
+.prog i.d{background:var(--mag)}
+.prog i.c{outline:3px solid var(--org);outline-offset:2px}
+.qbox{background:var(--card);border:2px solid var(--mag);border-radius:14px;padding:16px;margin:14px 0}
+.qbox h3{font-size:26px;margin-bottom:6px}
+.treasure{text-align:center;padding:24px 8px}
+.treasure svg{width:min(240px,70%);height:auto;animation:pop .8s ease}
+@keyframes pop{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
+.treasure h2{font-size:clamp(34px,7vw,48px);color:var(--mag);margin:12px 0}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='skattjakt.hunts.v1',PKEY='skattjakt.progress.v1';
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const SB='https://vjvonyyrpysgrmvuxtjg.supabase.co',SBKEY='sb_publishable_HsISRiIOa8Ox_IgakyaQxQ_I_B5ddzq';
+const BASE='https://uijackegit.github.io/projekt/skattjakt/';
+const linkOf=h=>BASE+'?j='+encodeURIComponent(h.cloudId);
+async function api(path,body){
+  const r=await fetch(SB+'/rest/v1/'+path,{method:body?'POST':'GET',headers:{apikey:SBKEY,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
+}
+const payload=h=>({name:h.name,intro:h.intro,treasure:h.treasure,stations:h.stations});
+async function publish(h){
+  if(h.cloudId&&h.editKey){const ok=await api('rpc/update_hunt',{p_id:h.cloudId,p_key:h.editKey,p_data:payload(h)});if(!ok)throw new Error('Nyckeln stämmer inte');return}
+  const [row]=await api('rpc/create_hunt',{p_data:payload(h)});h.cloudId=row.id;h.editKey=row.edit_key;save(KEY,hunts);
+}
+const clean=o=>({name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),
+  stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),r:Math.max(5,+s.r||30)}))});
+let syncT=null;
+function scheduleSync(){const h=S.hunt;if(!h||!h.cloudId||!h.editKey)return;clearTimeout(syncT);$('#crumb').textContent='· Sparar…';
+  syncT=setTimeout(()=>publish(h).then(()=>{if(S.hunt===h)$('#crumb').textContent='· Sparad'},()=>{if(S.hunt===h)$('#crumb').textContent='· Kunde inte spara – försöker igen vid nästa ändring'}),1200)}
+
+const SAMPLE={id:'exempel',sample:true,name:'Gamla stan-jakten',intro:'Ta dig till den första kontrollen. Svara rätt på frågan där så visas nästa kontroll på kartan.',treasure:'Grattis, skatten är er! Belöningen väntar vid glasskiosken.',stations:[
+ {lat:59.32505,lng:18.07075,q:'Du står på stadens äldsta torg. Huset med pelarna rymmer ett museum om ett berömt pris. Vilket pris?',a:'nobel, nobelpriset',hint:'Det delas ut i december.',r:30},
+ {lat:59.32275,lng:18.07255,q:'Gränden här är Stockholms smalaste. Vad heter mannen den är uppkallad efter?',a:'mårten trotzig, mårten trotzigs gränd, trotzig',hint:'Läs gatuskylten.',r:30},
+ {lat:59.32475,lng:18.06465,q:'Många svenska kungar ligger begravda i byggnaden framför dig. Vad för slags byggnad är det?',a:'kyrka, riddarholmskyrkan, en kyrka',hint:'Titta upp på det spetsiga tornet.',r:40},
+ {lat:59.32645,lng:18.07355,q:'Mitt i backen står ett högt, spetsigt stenmonument. Vad kallas den formen?',a:'obelisk, en obelisk',hint:'Ordet börjar på O.',r:35}]};
+
+let hunts=load(KEY,null);if(!Array.isArray(hunts))hunts=[SAMPLE];
+let prog=load(PKEY,{});
+const persist=()=>{save(KEY,hunts);if(S.view==='edit')scheduleSync()};
+const S={view:'home',hunt:null,sel:-1,pos:null,gps:'off',test:false,wrong:'',hint:false,watch:null,share:null,shareMsg:'',delAsk:null};
+
+/* ---------- karta ---------- */
+let map=null,course=null,you=null;
+const icon=(i,n,kind)=>{
+  const c=kind==='dim'?'#9a9a9a':'var(--mag)';let svg;
+  if(i===0)svg=`<path d="M20 5 L35 31 H5 Z" fill="none" stroke="${c}" stroke-width="3.5"/>`;
+  else svg=`<circle cx="20" cy="20" r="14" fill="none" stroke="${c}" stroke-width="3.5"/>`;
+  if(i===n-1&&n>1)svg+=`<circle cx="20" cy="20" r="18.5" fill="none" stroke="${c}" stroke-width="2.5"/>`;
+  const lab=`<text x="20" y="${i===0?27:25}" text-anchor="middle" font-family="Barlow Condensed" font-weight="800" font-size="14" fill="${c}">${i+1}</text>`;
+  const ring=kind==='cur'?`<circle cx="20" cy="20" r="19" fill="#f26b1d33"/>`:'';
+  return L.divIcon({className:'pin',iconSize:[40,40],iconAnchor:[20,20],html:`<svg width="40" height="40" viewBox="0 0 40 40">${ring}${svg}${lab}</svg>`});
+};
+function ensureMap(){
+  if(map||!window.L)return;
+  map=L.map('map',{zoomControl:true}).setView([59.3268,18.0717],15);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+  course=L.layerGroup().addTo(map);
+  map.on('click',onMapClick);
+}
+function fit(pts){if(!map)return;setTimeout(()=>{map.invalidateSize();if(pts.length>1)map.fitBounds(L.latLngBounds(pts),{padding:[40,40],maxZoom:17});else if(pts.length)map.setView(pts[0],17)},60)}
+function drawYou(){
+  if(!map)return;
+  if(!S.pos){if(you){you.remove();you=null}return}
+  const html='<svg width="22" height="22"><circle cx="11" cy="11" r="8" fill="#1e6fd9" stroke="#fff" stroke-width="3"/></svg>';
+  if(!you)you=L.marker([S.pos.lat,S.pos.lng],{icon:L.divIcon({className:'pin',iconSize:[22,22],iconAnchor:[11,11],html}),interactive:false,zIndexOffset:1000}).addTo(map);
+  else you.setLatLng([S.pos.lat,S.pos.lng]);
+}
+function drawCourse(){
+  if(!map)return;course.clearLayers();
+  const h=S.hunt;if(!h)return;const st=h.stations,n=st.length;
+  if(S.view==='edit'){
+    if(n>1)L.polyline(st.map(s=>[s.lat,s.lng]),{color:getComputedStyle(document.body).getPropertyValue('--mag')||'#b5127a',weight:3,opacity:.8}).addTo(course);
+    st.forEach((s,i)=>{const m=L.marker([s.lat,s.lng],{icon:icon(i,n,i===S.sel?'cur':''),draggable:true}).addTo(course);
+      m.on('click',()=>{S.sel=i;render()});m.on('dragend',e=>{const p=e.target.getLatLng();s.lat=+p.lat.toFixed(6);s.lng=+p.lng.toFixed(6);persist();S.sel=i;render()})});
+  }else if(S.view==='play'){
+    const p=prog[h.id]||{idx:0};const upto=Math.min(p.idx,n-1);
+    const vis=st.slice(0,upto+1);
+    if(vis.length>1)L.polyline(vis.map(s=>[s.lat,s.lng]),{color:'#b5127a',weight:3,opacity:.7,dashArray:'6 8'}).addTo(course);
+    vis.forEach((s,i)=>{L.marker([s.lat,s.lng],{icon:icon(i,n,i<p.idx||p.done?'dim':'cur'),interactive:false}).addTo(course);
+      if(i===upto&&!p.done)L.circle([s.lat,s.lng],{radius:s.r||30,color:'#f26b1d',weight:2,fillOpacity:.08}).addTo(course)});
+  }
+}
+function onMapClick(e){
+  const ll={lat:+e.latlng.lat.toFixed(6),lng:+e.latlng.lng.toFixed(6)};
+  if(S.view==='edit'){S.hunt.stations.push({...ll,q:'',a:'',hint:'',r:30});S.sel=S.hunt.stations.length-1;persist();render();focusQ()}
+  else if(S.view==='play'&&S.test){S.pos=ll;drawYou();renderPlay()}
+}
+const focusQ=()=>setTimeout(()=>{const el=$('#f_q');if(el)el.focus({preventScroll:false})},30);
+
+/* ---------- geo ---------- */
+const R=6371000,rad=d=>d*Math.PI/180;
+function dist(a,b){const dLa=rad(b.lat-a.lat),dLo=rad(b.lng-a.lng);const x=Math.sin(dLa/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function bearing(a,b){const y=Math.sin(rad(b.lng-a.lng))*Math.cos(rad(b.lat));const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lng-a.lng));return(Math.atan2(y,x)*180/Math.PI+360)%360}
+const fmtD=m=>m<1000?`${Math.round(m)}<small> m</small>`:`${(m/1000).toFixed(1).replace('.',',')}<small> km</small>`;
+function startGPS(){
+  if(S.watch!==null)return;
+  if(!('geolocation' in navigator)){S.gps='err';return}
+  S.gps='wait';
+  try{S.watch=navigator.geolocation.watchPosition(p=>{S.gps='on';if(!S.test){S.pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};drawYou();if(S.view==='play')renderPlay()}},
+    ()=>{S.gps='err';S.watch=null;if(S.view==='play')renderPlay()},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}catch(e){S.gps='err'}
+}
+function stopGPS(){if(S.watch!==null){try{navigator.geolocation.clearWatch(S.watch)}catch(e){}S.watch=null}}
+function onceGPS(cb){try{navigator.geolocation.getCurrentPosition(p=>cb({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6)}),()=>cb(null),{enableHighAccuracy:true,timeout:15000})}catch(e){cb(null)}}
+
+/* ---------- svar ---------- */
+const norm=s=>String(s).toLowerCase().normalize('NFC').replace(/[.!?"'´`]/g,'').replace(/\s+/g,' ').trim();
+const correct=(given,ans)=>ans.split(',').map(norm).filter(Boolean).includes(norm(given));
+
+/* ---------- vyer ---------- */
+function setView(v,h){
+  S.view=v;S.hunt=h||null;S.sel=-1;S.wrong='';S.hint=false;S.share=null;S.shareMsg='';S.delAsk=null;
+  if(v!=='play'){stopGPS();S.test=false;S.pos=null}
+  $('#stage').classList.toggle('nomap',v==='home');
+  $('#homeBtn').hidden=v==='home';
+  $('#crumb').textContent=v==='edit'?'· Bygg banan':v==='play'?'· Spelar':'';
+  if(v!=='home'){ensureMap();drawYou();if(h){const p=prog[h.id]||{idx:0};const pts=(v==='play'?h.stations.slice(0,Math.min(p.idx,h.stations.length-1)+1):h.stations).map(s=>[s.lat,s.lng]);fit(pts)}}
+  if(v==='play')startGPS();
+  render();
+}
+function render(){if(S.view==='home')renderHome();else if(S.view==='edit')renderEdit();else renderPlay();drawCourse()}
+
+function renderHome(){
+  $('#mapNote').textContent='';
+  const cards=hunts.map(h=>{const p=prog[h.id];const st=p?.done?'Avklarad':p?.idx?`På kontroll ${p.idx+1} av ${h.stations.length}`:`${h.stations.length} kontroller`;
+    const tag=h.player?' · från länk':h.cloudId?' · delad':h.sample?' · exempeljakt':'';
+    const shareBox=S.share!==h.id?'':h.cloudId&&!S.shareMsg?`<label for="sl">Länk till jakten – skicka till spelarna</label><input id="sl" readonly value="${esc(linkOf(h))}">
+      <div class="row" style="margin-top:8px"><button class="btn sm pri" data-copy>Kopiera länk</button>${navigator.share?'<button class="btn sm" data-native>Skicka…</button>':''}<a class="btn sm" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(linkOf(h))}" target="_blank" rel="noopener">Öppna</a><span class="tag" id="cpd"></span></div>
+      <p class="tag">Spelarna behöver ingen app eller inloggning. Ändringar du gör sparas automatiskt till länken.</p>`:`<div class="msg ${/Kunde/.test(S.shareMsg)?'bad':'good'}">${esc(S.shareMsg||'Publicerar…')}</div>`;
+    return `<article class="hunt"><h3>${esc(h.name||'Namnlös jakt')}</h3><div class="meta">${esc(st+tag)}</div>
+    <div class="row"><button class="btn pri" data-play="${esc(h.id)}" ${h.stations.length?'':'disabled'}>Spela</button>${h.player?'':`<button class="btn" data-edit="${esc(h.id)}">Redigera</button>
+    <button class="btn sm" data-share="${esc(h.id)}" ${h.stations.length?'':'disabled'}>Dela</button>`}<button class="btn sm danger" data-del="${esc(h.id)}">${S.delAsk===h.id?'Säkert? Ta bort':'Ta bort'}</button></div>
+    ${shareBox}</article>`}).join('');
+  $('#panel').innerHTML=`<h2 style="font-size:clamp(34px,6vw,48px)">Mina skattjakter</h2>
+  <p class="lead">Sätt ut kontroller på kartan, skriv en klurig fråga vid varje. Rätt svar visar nästa kontroll – och sist väntar skatten.</p>
+  <div class="row"><button class="btn pri" id="newH">+ Ny skattjakt</button></div>
+  <div class="hunts">${cards||'<div class="empty">Inga jakter än. Skapa din första!</div>'}</div>`;
+}
+
+function renderEdit(){
+  const h=S.hunt,n=h.stations.length;
+  $('#mapNote').textContent=n?'Tryck på kartan för att lägga till en kontroll. Dra en ring för att flytta den.':'Tryck på kartan där den första kontrollen ska ligga.';
+  const list=h.stations.map((s,i)=>{const open=i===S.sel;
+    return `<div class="st ${open?'sel':''}"><button class="hd" data-sel="${i}" aria-expanded="${open}"><span class="num">${i+1}</span><span class="q">${esc(s.q)||'<em style="color:var(--mute)">Ingen fråga än</em>'}</span></button>
+    ${open?`<div class="bd"><div class="coords">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)} · ${i===0?'Start':i===n-1?'Sista kontrollen – rätt svar ger skatten':'Rätt svar visar kontroll '+(i+2)}</div>
+    <label for="f_q">Klurig fråga</label><textarea id="f_q" data-f="q">${esc(s.q)}</textarea>
+    <label for="f_a">Godkända svar <span class="tag">(separera med komma)</span></label><input id="f_a" data-f="a" value="${esc(s.a)}" autocomplete="off">
+    <label for="f_h">Ledtråd <span class="tag">(valfri)</span></label><input id="f_h" data-f="hint" value="${esc(s.hint)}">
+    <label for="f_r">Hur nära måste man vara? <span class="tag">(meter)</span></label><input id="f_r" data-f="r" type="number" min="5" max="500" inputmode="numeric" value="${esc(s.r)}">
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-mv="-1" ${i===0?'disabled':''}>Flytta upp</button><button class="btn sm" data-mv="1" ${i===n-1?'disabled':''}>Flytta ner</button>
+    <button class="btn sm" data-here>Min position</button><button class="btn sm danger" data-rm>Ta bort</button></div></div>`:''}</div>`}).join('');
+  $('#panel').innerHTML=`<label for="h_n" style="margin-top:0">Jaktens namn</label><input id="h_n" data-h="name" value="${esc(h.name)}">
+  <label for="h_i">Startmeddelande</label><textarea id="h_i" data-h="intro">${esc(h.intro)}</textarea>
+  <h2 style="font-size:28px;margin:22px 0 4px">Kontroller (${n})</h2>
+  ${list||'<div class="empty">Tryck på kartan för att sätta ut kontroll 1.</div>'}
+  <label for="addC">Lägg till med koordinater</label><div class="row"><input id="addC" placeholder="59.3251, 18.0707" style="flex:1 1 180px"><button class="btn sm" id="addCB">Lägg till</button></div>
+  <label for="h_t">Skattens meddelande</label><textarea id="h_t" data-h="treasure">${esc(h.treasure)}</textarea>
+  <div class="row" style="margin-top:18px"><button class="btn pri" id="doneEdit">Klar</button><button class="btn" id="tryIt" ${n?'':'disabled'}>Provspela</button></div>`;
+}
+
+function renderPlay(){
+  const h=S.hunt,n=h.stations.length;const p=prog[h.id]||(prog[h.id]={idx:0});
+  const dots=h.stations.map((_,i)=>`<i class="${i<p.idx||p.done?'d':''} ${i===p.idx&&!p.done?'c':''}"></i>`).join('');
+  if(p.done){
+    $('#mapNote').textContent='';
+    $('#panel').innerHTML=`<div class="treasure"><svg viewBox="0 0 200 150" aria-label="Skattkista"><ellipse cx="100" cy="138" rx="80" ry="9" fill="#0002"/><rect x="30" y="66" width="140" height="68" rx="8" fill="#8a4b1f"/><rect x="30" y="66" width="140" height="12" fill="#6d3a16"/><path d="M30 66 Q100 4 170 66 Z" fill="#a55a24"/><circle cx="70" cy="58" r="9" fill="#f6c431"/><circle cx="96" cy="50" r="10" fill="#ffd84d"/><circle cx="124" cy="57" r="9" fill="#f6c431"/><rect x="88" y="78" width="24" height="26" rx="4" fill="#f6c431"/><rect x="96" y="66" width="8" height="68" fill="#f6c431" opacity=".6"/></svg>
+    <h2>Skatten hittad!</h2><p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
+    <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="restart">Spela igen</button><button class="btn pri" id="toHome">Mina jakter</button></div></div>`;
+    return;
+  }
+  const t=h.stations[p.idx];const d=S.pos?dist(S.pos,t):null;const here=d!==null&&d<=(t.r||30);
+  const gpsTxt=S.test?'Testläge: tryck på kartan för att flytta dig.':S.gps==='on'?(S.pos?.acc?`GPS aktiv (±${Math.round(S.pos.acc)} m)`:'GPS aktiv'):S.gps==='wait'?'Söker GPS…':'GPS är inte tillgänglig här. Slå på testläge och tryck på kartan för att prova.';
+  $('#mapNote').textContent=gpsTxt;
+  const arrow=d!==null?`<svg viewBox="0 0 72 72" style="transform:rotate(${bearing(S.pos,t).toFixed(0)}deg)"><path d="M36 4 L52 56 L36 46 L20 56 Z" fill="var(--org)" stroke="var(--ink)" stroke-width="2"/></svg>`:'';
+  $('#panel').innerHTML=`<h2 style="font-size:clamp(30px,5vw,40px)">${esc(h.name)}</h2><div class="prog" aria-label="Framsteg">${dots}</div>
+  ${p.idx===0&&!S.pos?`<p class="lead">${esc(h.intro)}</p>`:''}
+  <div class="nav"><div class="compass" aria-hidden="true"><b>N</b>${arrow}</div><div><div class="tag">Till kontroll ${p.idx+1} av ${n}</div><div class="dist">${d!==null?fmtD(d):'–'}</div><div class="tag">${here?'Du är framme!':d!==null?`Kom inom ${t.r||30} m för att låsa upp frågan`:'Väntar på din position'}</div></div></div>
+  ${here?`<form class="qbox" id="ansF"><h3>Kontroll ${p.idx+1}</h3><p>${esc(t.q)||'(Ingen fråga – tryck Svara)'}</p>
+    <label for="ans">Ditt svar</label><input id="ans" autocomplete="off" autocapitalize="off" enterkeyhint="send">
+    ${S.wrong?`<div class="msg bad">${esc(S.wrong)}</div>`:''}${S.hint&&t.hint?`<div class="msg good">Ledtråd: ${esc(t.hint)}</div>`:''}
+    <div class="row" style="margin-top:10px"><button class="btn pri">Svara</button>${t.hint&&!S.hint?'<button type="button" class="btn" id="hintB">Visa ledtråd</button>':''}</div></form>`:''}
+  <div class="row" style="margin-top:12px"><button class="btn sm" id="testB" aria-pressed="${S.test}">${S.test?'Stäng av testläge':'Testläge'}</button><button class="btn sm" id="ctr">Centrera</button><button class="btn sm danger" id="reset">Börja om</button></div>`;
+}
+
+/* ---------- händelser ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  const byId=id=>hunts.find(x=>x.id===id);
+  if(b.id==='homeBtn'||b.id==='toHome'||b.id==='doneEdit'){setView('home');return}
+  if(b.id==='newH'){const h={id:uid(),name:'Min skattjakt',intro:'Gå till första kontrollen och svara på frågan.',treasure:'Grattis, du hittade skatten!',stations:[]};hunts.unshift(h);persist();setView('edit',h);return}
+  if(d.play){const h=byId(d.play);setView('play',h);return}
+  if(d.edit){setView('edit',byId(d.edit));return}
+  if(d.share){if(S.share===d.share){S.share=null;renderHome();return}const h=byId(d.share);S.share=h.id;S.shareMsg='Publicerar…';renderHome();
+    publish(h).then(()=>{S.shareMsg='';if(S.view==='home')renderHome()},()=>{S.shareMsg='Kunde inte publicera. Kontrollera nätet och försök igen.';if(S.view==='home')renderHome()});return}
+  if('copy' in d){const v=$('#sl').value;navigator.clipboard?.writeText(v).then(()=>$('#cpd').textContent='Kopierad!',()=>{$('#sl').select();$('#cpd').textContent='Markerad – kopiera manuellt.'});return}
+  if('native' in d){const h=byId(S.share);navigator.share({title:h.name,text:'Hitta skatten! '+h.name,url:linkOf(h)}).catch(()=>{});return}
+  if(d.del){if(S.delAsk!==d.del){S.delAsk=d.del;renderHome();return}const dh=byId(d.del);if(dh?.cloudId&&dh.editKey)api('rpc/delete_hunt',{p_id:dh.cloudId,p_key:dh.editKey}).catch(()=>{});hunts=hunts.filter(x=>x.id!==d.del);delete prog[d.del];persist();save(PKEY,prog);S.delAsk=null;renderHome();return}
+  if(d.sel!==undefined){const i=+d.sel;S.sel=S.sel===i?-1:i;render();if(S.sel>=0&&map)map.panTo([S.hunt.stations[i].lat,S.hunt.stations[i].lng]);return}
+  if(d.mv){const st=S.hunt.stations,i=S.sel,j=i+(+d.mv);[st[i],st[j]]=[st[j],st[i]];S.sel=j;persist();render();return}
+  if('rm' in d){S.hunt.stations.splice(S.sel,1);S.sel=-1;persist();render();return}
+  if('here' in d){const s=S.hunt.stations[S.sel];b.textContent='Hämtar…';onceGPS(ll=>{if(ll){Object.assign(s,ll);persist();render();map.panTo([ll.lat,ll.lng])}else b.textContent='GPS ej tillgänglig'});return}
+  if(b.id==='addCB'){const m=$('#addC').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);if(!m){$('#addC').value='';$('#addC').placeholder='Skriv t.ex. 59.3251, 18.0707';return}
+    S.hunt.stations.push({lat:+m[1],lng:+m[2],q:'',a:'',hint:'',r:30});S.sel=S.hunt.stations.length-1;persist();render();map.panTo([+m[1],+m[2]]);focusQ();return}
+  if(b.id==='tryIt'){delete prog[S.hunt.id];save(PKEY,prog);setView('play',S.hunt);return}
+  if(b.id==='hintB'){S.hint=true;renderPlay();return}
+  if(b.id==='testB'){S.test=!S.test;if(S.test&&!S.pos&&map){const c=map.getCenter();S.pos={lat:c.lat,lng:c.lng}}drawYou();renderPlay();return}
+  if(b.id==='ctr'){if(S.pos)map.setView([S.pos.lat,S.pos.lng],17);return}
+  if(b.id==='reset'||b.id==='restart'){prog[S.hunt.id]={idx:0};save(PKEY,prog);S.wrong='';S.hint=false;render();fit([[S.hunt.stations[0].lat,S.hunt.stations[0].lng]]);return}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='ansF')return;e.preventDefault();
+  const h=S.hunt,p=prog[h.id],t=h.stations[p.idx],v=$('#ans').value;
+  if(!t.a.trim()||correct(v,t.a)){S.wrong='';S.hint=false;if(p.idx>=h.stations.length-1)p.done=true;else p.idx++;save(PKEY,prog);render();
+    if(!p.done){const nx=h.stations[p.idx];fit([[t.lat,t.lng],[nx.lat,nx.lng]])}}
+  else{S.wrong=v.trim()?'Inte riktigt – försök igen!':'Skriv ett svar först.';renderPlay();setTimeout(()=>$('#ans')?.focus(),20)}
+});
+document.addEventListener('input',e=>{
+  const el=e.target;if(S.view!=='edit')return;
+  if(el.dataset.h){S.hunt[el.dataset.h]=el.value;persist();return}
+  if(el.dataset.f&&S.sel>=0){const s=S.hunt.stations[S.sel];s[el.dataset.f]=el.dataset.f==='r'?Math.max(5,+el.value||30):el.value;persist();
+    if(el.dataset.f==='q'){const q=document.querySelector('.st.sel .q');if(q)q.textContent=el.value||'Ingen fråga än'}if(el.dataset.f==='r')drawCourse()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='addC'){e.preventDefault();$('#addCB').click()}});
+
+async function openLink(){
+  let id=null;try{id=new URLSearchParams(location.search).get('j')}catch(e){}
+  if(!id){setView('home');return}
+  id=id.replace(/[^a-z0-9]/gi,'').slice(0,20);
+  const mine=hunts.find(x=>x.cloudId===id);
+  $('#panel').innerHTML='<p class="lead">Hämtar skattjakten…</p>';
+  try{const rows=await api('hunts?id=eq.'+encodeURIComponent(id)+'&select=id,data');
+    if(!rows.length)throw new Error('saknas');
+    const data=clean(rows[0].data);
+    let h=mine||hunts.find(x=>x.player&&x.cloudId===id);
+    if(h)Object.assign(h,data);else{h={id:uid(),cloudId:id,player:true,...data};hunts.unshift(h)}
+    save(KEY,hunts);
+    try{history.replaceState(null,'',location.pathname)}catch(e){}
+    if(!h.stations.length){setView('home');return}
+    setView('play',h);
+  }catch(e){
+    const local=mine||hunts.find(x=>x.player&&x.cloudId===id);
+    if(local){setView('play',local);$('#mapNote').textContent='Ingen kontakt med servern – spelar den sparade kopian.';return}
+    setView('home');$('#panel').insertAdjacentHTML('afterbegin','<div class="msg bad">Kunde inte hämta jakten från länken. Kontrollera nätet eller be om en ny länk.</div>');
+  }
+}
+openLink();
+}
+</script>
+</body>
+</html>
