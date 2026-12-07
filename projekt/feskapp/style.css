@@ -47,6 +47,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 a.fab{text-decoration:none}
 .fab.accent{background:var(--catch);color:#fff}
 .fab.on{background:var(--navy);color:#fff}
+.fab.rec{background:#c62828;color:#fff}
+.fab.rec span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:4px;vertical-align:1px;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.2}}
+.switch{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;margin:4px 0 8px;cursor:pointer}
+.switch input{width:22px;height:22px;flex:none}
+.switch .meta{display:block}
 .fab:focus-visible,.btn:focus-visible,.x:focus-visible{outline:3px solid var(--hazard);outline-offset:2px}
 
 .placebar{position:fixed;left:12px;right:88px;bottom:calc(34px + var(--safe-b));z-index:1000;background:var(--paper);border-radius:16px;padding:12px;box-shadow:0 3px 14px #0003}

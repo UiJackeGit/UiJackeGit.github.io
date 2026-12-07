@@ -47,7 +47,7 @@ const BASES = {
 };
 const seamarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, opacity: 1, attribution: 'Sjömärken © OpenSeaMap' });
 let svvLayer = null;
-const settings = Object.assign({ base: 'osm', seamarks: true, svvUrl: '', svvLayers: '', svvOn: false, follow: true }, store.get('settings', {}));
+const settings = Object.assign({ base: 'osm', seamarks: true, svvUrl: '', svvLayers: '', svvOn: false, follow: true, track: false, showTracks: true }, store.get('settings', {}));
 function applyLayers() {
   Object.entries(BASES).forEach(([k, b]) => k === settings.base ? b.layer.addTo(map) : map.removeLayer(b.layer));
   settings.seamarks ? seamarks.addTo(map) : map.removeLayer(seamarks);
@@ -85,6 +85,7 @@ function onFix(p) {
     accCircle.setLatLng(ll).setRadius(accuracy);
   }
   if (settings.follow) map.setView(ll, first ? Math.max(map.getZoom(), 14) : map.getZoom(), { animate: !first });
+  addTrackPoint(fix);
 }
 function onFixErr(e) {
   const msg = { 1: 'Appen fick inte använda din position. Tillåt plats i webbläsaren.', 2: 'Ingen GPS-position tillgänglig just nu.', 3: 'GPS:en svarade inte i tid – försöker igen.' }[e.code] || 'Positionsfel.';
@@ -357,7 +358,7 @@ function showList() {
     <div class="chips">${chips}</div>
     <ul class="list" id="lst"></ul>
     <div class="actions"><button class="btn" id="exp">Exportera</button><label class="btn" style="display:inline-flex;align-items:center">Importera<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
-    <p class="meta">Platser och bilder sparas bara på den här enheten. Exportera för säkerhetskopia eller för att flytta till en annan enhet.</p>`);
+    <p class="meta">Platser, bilder och rutter sparas bara på den här enheten. Exportera för säkerhetskopia eller för att flytta till en annan enhet.</p>`);
   const draw = () => {
     const q = listQuery.toLowerCase();
     const rows = places
@@ -382,7 +383,8 @@ $('btnList').onclick = showList;
 
 const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
 async function exportAll() {
-  const out = { app: 'FeskApp', version: 1, exported: new Date().toISOString(), places: [], photos: [] };
+  if (curTrack) await saveTrack(curTrack);
+  const out = { app: 'FeskApp', version: 2, exported: new Date().toISOString(), places: [], photos: [], tracks: tracks.filter(t => t.points.length > 1) };
   for (const p of places) {
     out.places.push(p);
     for (const id of p.photos || []) { const ph = await DB.getPhoto(id).catch(() => null); if (ph) out.photos.push({ id, placeId: p.id, name: ph.name, data: await blobToData(ph.blob) }); }
@@ -391,7 +393,7 @@ async function exportAll() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
   a.download = `feskapp-${new Date().toLocaleDateString('sv-SE')}.json`;
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast(`Exporterade ${out.places.length} platser och ${out.photos.length} bilder`);
+  toast(`Exporterade ${out.places.length} platser, ${out.photos.length} bilder och ${out.tracks.length} rutter`);
 }
 async function importAll(e) {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -400,9 +402,143 @@ async function importAll(e) {
     if (!Array.isArray(data.places)) throw new Error('fel filformat');
     for (const ph of data.photos || []) await DB.putPhoto({ id: ph.id, placeId: ph.placeId, name: ph.name, blob: await (await fetch(ph.data)).blob() });
     for (const p of data.places) if (TYPES[p.type] && isFinite(p.lat) && isFinite(p.lon)) await DB.putPlace(p);
-    await loadPlaces(); showList(); toast(`Importerade ${data.places.length} platser`);
+    let nt = 0;
+    for (const t of data.tracks || []) if (t && t.id && Array.isArray(t.points) && t.points.length > 1 && !tracks.some(x => x.id === t.id)) { await DB.putTrack(t); tracks.push(t); drawTrack(t); nt++; }
+    await loadPlaces(); showList(); toast(`Importerade ${data.places.length} platser${nt ? ` och ${nt} rutter` : ''}`);
   } catch (err) { toast('Kunde inte importera: ' + err.message); }
 }
+
+// ---------- Rutter: spara var båten åkt, en färg per tur ----------
+const TRACK_COLORS = ['#e6194b', '#f58231', '#8e24aa', '#2e7d32', '#00838f', '#d4a000', '#6d4c41', '#3949ab', '#ad1457', '#000000'];
+let tracks = [], curTrack = null, lastSave = 0, wakeLock = null;
+const trackLines = new Map();
+const tPt = a => ({ lat: a[0], lon: a[1] });
+const fmtNm = nm => nm < 0.1 ? Math.round(nm * 1852) + ' m' : nm.toFixed(1).replace('.', ',') + ' M';
+function fmtDur(ms) { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }
+const fmtWhen = t => new Date(t.start).toLocaleString('sv-SE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  + '–' + new Date(t.end).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+
+function drawTrack(t) {
+  const old = trackLines.get(t.id); if (old) { map.removeLayer(old); trackLines.delete(t.id); }
+  if (!tracks.includes(t) || (!settings.showTracks && t !== curTrack) || !t.points.length) return;
+  const line = L.polyline(t.points.map(p => [p[0], p[1]]), { color: t.color, weight: 4, opacity: .85 })
+    .on('click', () => showTrack(t.id)).addTo(map);
+  trackLines.set(t.id, line);
+}
+async function loadTracks() {
+  try { tracks = await DB.allTracks(); } catch { tracks = []; }
+  trackLines.forEach(l => map.removeLayer(l)); trackLines.clear();
+  tracks.forEach(drawTrack);
+}
+function saveTrack(t) {
+  lastSave = Date.now();
+  return DB.putTrack(t).catch(err => toast('Kunde inte spara rutten: ' + err.message));
+}
+function newTrack() {
+  const n = store.get('trackN', tracks.length); store.set('trackN', n + 1);
+  const now = Date.now();
+  return { id: uid(), start: now, end: now, color: TRACK_COLORS[n % TRACK_COLORS.length], points: [], nm: 0 };
+}
+function updTrackBtn() {
+  const b = $('btnTrack');
+  b.classList.toggle('rec', !!curTrack);
+  $('trackLbl').textContent = curTrack ? 'Spelar in' : 'Rutt';
+  b.title = curTrack ? 'Rutten sparas – tryck för att stänga av' : 'Rutter – spara var båten åkt';
+}
+async function keepAwake() { // håller skärmen tänd så att GPS:en fortsätter under inspelning
+  try {
+    if (curTrack && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch {}
+}
+function startRecording() {
+  settings.track = true; store.set('settings', settings);
+  // Laddades appen om mitt i en tur (inom 30 min) fortsätter samma tur, annars börjar en ny med ny färg.
+  const open = tracks.find(t => t.id === store.get('openTrack'));
+  curTrack = open && Date.now() - open.end < 30 * 60000 ? open : newTrack();
+  if (!tracks.includes(curTrack)) tracks.push(curTrack);
+  store.set('openTrack', curTrack.id);
+  startWatch(); keepAwake(); updTrackBtn();
+  if (fix && Date.now() - fix.t < 30000) addTrackPoint(fix);
+}
+async function stopRecording() {
+  settings.track = false; store.set('settings', settings); store.set('openTrack', null);
+  const t = curTrack; curTrack = null;
+  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  if (t) {
+    if (t.points.length < 2) { tracks = tracks.filter(x => x !== t); await DB.delTrack(t.id).catch(() => {}); }
+    else await saveTrack(t);
+    drawTrack(t);
+  }
+  updTrackBtn();
+}
+function addTrackPoint(f) {
+  if (!curTrack || !f || f.acc > 50) return; // hoppa över osäkra positioner
+  const pts = curTrack.points, last = pts[pts.length - 1];
+  let d = 0;
+  if (last) {
+    d = distBearing(tPt(last), f).nm;
+    if (d * 1852 < Math.max(10, f.acc / 2)) return;          // står still eller GPS-brus
+    const h = (f.t - last[2]) / 3600000;
+    if (h > 0 && d / h > 60) return;                           // orimligt hopp (> 60 knop)
+  }
+  pts.push([+f.lat.toFixed(6), +f.lon.toFixed(6), f.t]);
+  curTrack.nm += d; curTrack.end = f.t;
+  const line = trackLines.get(curTrack.id);
+  line ? line.addLatLng([f.lat, f.lon]) : drawTrack(curTrack);
+  if (Date.now() - lastSave > 15000) saveTrack(curTrack);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') keepAwake();
+  else if (curTrack) saveTrack(curTrack);
+});
+window.addEventListener('pagehide', () => { if (curTrack) saveTrack(curTrack); });
+
+function showTracks() {
+  const list = [...tracks].filter(t => t.points.length > 1 || t === curTrack).sort((a, b) => b.start - a.start);
+  const status = curTrack
+    ? `Spelar in sedan ${new Date(curTrack.start).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })} · ${fmtNm(curTrack.nm)}`
+    : 'Av – tryck för att börja spara turen';
+  openSheet('Rutter', `
+    <label class="switch"><input type="checkbox" id="trRec" ${curTrack ? 'checked' : ''}>
+      <span><b>Spara min rutt</b><span class="meta">${status}</span></span></label>
+    <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="trShow" ${settings.showTracks ? 'checked' : ''}> Visa sparade rutter på kartan</label>
+    <p class="note">Ha appen öppen när du spelar in. Skärmen hålls tänd om telefonen tillåter det. Släcks skärmen eller byter du app slutar telefonen ge position, och rutten fortsätter när du öppnar appen igen.</p>
+    <ul class="list" id="trList">${list.length ? list.map(t => `<li data-id="${esc(t.id)}">
+      <span class="dot" style="background:${t.color}"></span>
+      <span class="t"><b>${esc(fmtWhen(t))}</b><span class="meta">${fmtNm(t.nm)} · ${fmtDur(t.end - t.start)}${t === curTrack ? ' · pågår' : ''}</span></span></li>`).join('')
+      : '<li class="empty">Inga sparade turer än.</li>'}</ul>`);
+  $('trRec').onchange = async e => { e.target.checked ? startRecording() : await stopRecording(); showTracks(); toast(curTrack ? 'Rutten sparas nu' : 'Ruttinspelning av'); };
+  $('trShow').onchange = e => { settings.showTracks = e.target.checked; store.set('settings', settings); tracks.forEach(drawTrack); };
+  $('trList').onclick = e => { const li = e.target.closest('li[data-id]'); if (li) showTrack(li.dataset.id); };
+}
+function showTrack(id) {
+  const t = tracks.find(x => x.id === id); if (!t) return;
+  const h = (t.end - t.start) / 3600000;
+  openSheet('Båttur', `
+    <div class="meta" style="color:${t.color};font-weight:700">● ${esc(fmtWhen(t))}</div>
+    <div style="margin-top:6px">${fmtNm(t.nm)} på ${fmtDur(t.end - t.start)}${h > 0.05 ? ` · snitt ${(t.nm / h).toFixed(1).replace('.', ',')} kn` : ''}</div>
+    <label class="f" for="trColor">Färg</label><input type="color" id="trColor" value="${t.color}" style="width:64px;height:44px;border:0;background:none">
+    <div class="actions">
+      <button class="btn primary" id="trGo">Visa på kartan</button>
+      <button class="btn" id="trBack">Alla rutter</button>
+      ${t === curTrack ? '' : '<button class="btn danger" id="trDel">Ta bort</button>'}
+    </div>`);
+  $('trColor').onchange = e => { t.color = e.target.value; saveTrack(t); drawTrack(t); };
+  $('trGo').onclick = () => {
+    if (!settings.showTracks && t !== curTrack) { settings.showTracks = true; store.set('settings', settings); tracks.forEach(drawTrack); }
+    settings.follow = false; btnLocate.classList.remove('on');
+    map.fitBounds(L.latLngBounds(t.points.map(p => [p[0], p[1]])), { padding: [40, 40] }); closeSheet();
+  };
+  $('trBack').onclick = showTracks;
+  if (t !== curTrack) $('trDel').onclick = async () => {
+    await DB.delTrack(t.id).catch(() => {});
+    tracks = tracks.filter(x => x !== t); drawTrack(t); showTracks(); toast('Rutten borttagen');
+  };
+}
+$('btnTrack').onclick = showTracks;
 
 // ---------- Lagerval ----------
 $('btnLayers').onclick = () => {
@@ -425,5 +561,6 @@ $('btnLayers').onclick = () => {
 
 window.FeskUI = { openSheet, closeSheet, toast, esc };
 loadPlaces();
+loadTracks().then(() => { if (settings.track) startRecording(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
