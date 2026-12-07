@@ -266,7 +266,7 @@ const correct=(given,ans)=>ans.split(',').map(norm).filter(Boolean).includes(nor
 
 /* ---------- vyer ---------- */
 function setView(v,h){
-  S.view=v;S.hunt=h||null;S.sel=-1;S.wrong='';S.hint=false;S.share=null;S.shareMsg='';S.delAsk=null;
+  S.view=v;S.hunt=h||null;S.busy=false;S.sel=-1;S.wrong='';S.hint=false;S.share=null;S.shareMsg='';S.delAsk=null;
   if(v!=='play'){stopGPS();S.test=false;S.pos=null}
   $('#stage').classList.toggle('nomap',v==='home');
   $('#homeBtn').hidden=v==='home';
@@ -336,8 +336,8 @@ function renderPlay(){
   if(p.done){
     $('#mapNote').textContent='';
     let extra='';
-    if(m==='tips'){const ans=p.ans||[];const sc=h.stations.filter((s,i)=>ans[i]===(s.ok??0)).length;
-      extra=`<div class="score">${sc}<small> av ${n} rätt</small></div><ol class="facit">${h.stations.map((s,i)=>{const mine=(s.opts||[])[ans[i]],right=(s.opts||[])[s.ok??0],ok=ans[i]===(s.ok??0);
+    if(m==='tips'){const ans=p.ans||[];const cor=i=>p.cor?.[i]??h.stations[i].ok??0;const sc=h.stations.filter((s,i)=>ans[i]===cor(i)).length;
+      extra=`<div class="score">${sc}<small> av ${n} rätt</small></div><ol class="facit">${h.stations.map((s,i)=>{const mine=(s.opts||[])[ans[i]],right=(s.opts||[])[cor(i)],ok=ans[i]===cor(i);
         return `<li class="${ok?'r':'f'}"><b>${esc(s.q)||'Fråga '+(i+1)}</b><br>${ok?'Rätt':'Fel'}: du svarade ${esc(mine??'–')}${ok?'':` · rätt svar: ${esc(right??'–')}`}</li>`}).join('')}</ol>`}
     $('#panel').innerHTML=`<div class="treasure">${m==='skatt'?CHEST:FINISH}<h2>${w.end}</h2>${extra}${okImg(h.treasureImg)?`<img class="pic" src="${esc(h.treasureImg)}" alt="">`:''}<p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
     <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="restart">Spela igen</button><button class="btn pri" id="toHome">Mina jakter</button></div></div>`;
@@ -364,6 +364,8 @@ function renderPlay(){
   ${box}
   <div class="row" style="margin-top:12px"><button class="btn sm" id="testB" aria-pressed="${S.test}">${S.test?'Stäng av testläge':'Testläge'}</button><button class="btn sm" id="ctr">Centrera</button><button class="btn sm danger" id="reset">Börja om</button></div>`;
 }
+const remote=h=>!!(h.cloudId&&!h.editKey);
+function setBusy(){const b=$('#ansF .btn.pri');if(b){b.disabled=true;b.textContent='Kontrollerar…'}}
 function advance(){const h=S.hunt,p=prog[h.id],t=h.stations[p.idx];S.wrong='';S.hint=false;
   if(p.idx>=h.stations.length-1)p.done=true;else p.idx++;save(PKEY,prog);render();
   if(!p.done){const nx=h.stations[p.idx];fit([[t.lat,t.lng],[nx.lat,nx.lng]])}}
@@ -401,11 +403,16 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   if(e.target.id!=='ansF')return;e.preventDefault();
   const h=S.hunt,p=prog[h.id],t=h.stations[p.idx],v=$('#ans')?.value||'';
+  if(S.busy)return;
+  const fail=()=>{S.busy=false;S.wrong='Ingen kontakt med servern – försök igen.';renderPlay()};
   if(MODE(h)==='tips'){const c=document.querySelector('input[name=ch]:checked');
     if(!c&&optList(t).length){S.wrong='Välj ett alternativ först.';renderPlay();return}
-    (p.ans=p.ans||[])[p.idx]=c?+c.value:-1;advance();return}
-  if(!t.a.trim()||correct(v,t.a)){advance()}
-  else{S.wrong=v.trim()?'Inte riktigt – försök igen!':'Skriv ett svar först.';renderPlay();setTimeout(()=>$('#ans')?.focus(),20)}
+    const ch=c?+c.value:-1,i=p.idx,save1=k=>{(p.ans=p.ans||[])[i]=ch;(p.cor=p.cor||[])[i]=k;S.busy=false;advance()};
+    if(!remote(h)){save1(t.ok??0);return}
+    S.busy=true;setBusy();api('rpc/check_tip',{p_id:h.cloudId,p_idx:i,p_choice:ch}).then(r=>save1(r&&isFinite(r.correct)?+r.correct:-1),fail);return}
+  if(!remote(h)){if(!t.a.trim()||correct(v,t.a))advance();else{S.wrong=v.trim()?'Inte riktigt – försök igen!':'Skriv ett svar först.';renderPlay();setTimeout(()=>$('#ans')?.focus(),20)}return}
+  if(!v.trim()){S.wrong='Skriv ett svar först.';renderPlay();return}
+  S.busy=true;setBusy();api('rpc/check_answer',{p_id:h.cloudId,p_idx:p.idx,p_answer:v}).then(ok=>{S.busy=false;if(ok===true)advance();else{S.wrong='Inte riktigt – försök igen!';renderPlay();setTimeout(()=>{const a=$('#ans');if(a){a.value=v;a.focus()}},20)}},fail);return;
 });
 document.addEventListener('change',async e=>{
   const el=e.target;if(el.dataset.ok!==undefined&&S.view==='edit'&&S.sel>=0){S.hunt.stations[S.sel].ok=+el.dataset.ok;persist();return}if(!el.dataset.img||S.view!=='edit'||!el.files?.[0])return;
@@ -432,7 +439,7 @@ async function openLink(){
     if(!rows.length)throw new Error('saknas');
     const data=clean(rows[0].data);
     let h=mine||hunts.find(x=>x.player&&x.cloudId===id);
-    if(h)Object.assign(h,data);else{h={id:uid(),cloudId:id,player:true,...data};hunts.unshift(h)}
+    if(h&&!h.editKey)Object.assign(h,data);else if(!h){h={id:uid(),cloudId:id,player:true,...data};hunts.unshift(h)}
     save(KEY,hunts);
     try{history.replaceState(null,'',location.pathname)}catch(e){}
     if(!h.stations.length){setView('home');return}
