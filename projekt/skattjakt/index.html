@@ -89,6 +89,15 @@ textarea{min-height:76px;resize:vertical}
 .sgn .big{font-size:20pt;font-weight:600;margin:0 auto 8mm}.sgn .sq{width:120mm;margin:0 auto 8mm;border:3px solid #b5127a;padding:4mm;border-radius:6mm}.sgn .sq svg{display:block;width:100%;height:auto}
 .sgn p{font-size:14pt;max-width:150mm;margin:0 auto 4mm}.sgn .lnk{font-size:11pt;word-break:break-all;color:#333}.sgn .small{font-size:11pt;color:#444}
 @page{size:A4;margin:12mm}}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg .btn[aria-pressed=true]{background:var(--mag);border-color:var(--mag);color:#fff}
+fieldset{border:0;padding:0;margin:12px 0 0}legend{font-weight:600;font-size:14px;margin-bottom:6px}
+.opt{display:flex;gap:8px;align-items:center;margin-bottom:6px}.opt input[type=radio]{width:24px;height:24px;flex:none;accent-color:var(--mag)}
+.choices{display:grid;gap:8px;margin:10px 0 0}.ch{display:flex;gap:12px;align-items:center;min-height:52px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer;margin:0;font-weight:400;font-size:16px}
+.ch input{position:absolute;opacity:0}.ch .sym{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--mag);display:grid;place-items:center;font:800 17px "Barlow Condensed";color:var(--mag)}
+.ch:has(input:checked){border-color:var(--mag);background:light-dark(#fbe6f2,#3a1530)}.ch:has(input:checked) .sym{background:var(--mag);color:#fff}.ch:has(input:focus-visible){outline:3px solid var(--org)}
+.info{white-space:pre-line}
+.score{font:800 clamp(48px,12vw,72px)/1 "Barlow Condensed",sans-serif;color:var(--mag)}.score small{font-size:24px;color:var(--ink)}
+.facit{text-align:left;max-width:560px;margin:16px auto;padding-left:22px}.facit li{margin:0 0 10px}.facit .r{color:var(--ok)}.facit .f{color:light-dark(#a11,#ff9b9b)}.facit b{color:var(--ink);font-weight:600}
 .msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-weight:600}
 .msg.bad{background:light-dark(#fde7e7,#3a1717);color:light-dark(#a11,#ff9b9b)}
 .msg.good{background:light-dark(#e3f4e1,#15301a);color:var(--ok)}
@@ -134,7 +143,7 @@ async function api(path,body){
   const r=await fetch(SB+'/rest/v1/'+path,{method:body?'POST':'GET',headers:{apikey:SBKEY,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
 }
-const payload=h=>({name:h.name,intro:h.intro,treasure:h.treasure,treasureImg:h.treasureImg||'',stations:h.stations});
+const payload=h=>({mode:MODE(h),name:h.name,intro:h.intro,treasure:h.treasure,treasureImg:h.treasureImg||'',stations:h.stations});
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqdm9ueXlycHlzZ3JtdnV4dGpnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NTc5NjUsImV4cCI6MjExMjIzMzk2NX0.iacge-1Cst_OUO6KGyCoWyppLlskwwVdySlT0CgrOC4';
 const IMGBASE=SB+'/storage/v1/object/public/bilder/';
 const okImg=u=>typeof u==='string'&&u.startsWith(IMGBASE)&&/^[a-z0-9]{8,40}\.(jpg|png|webp)$/.test(u.slice(IMGBASE.length))?u:'';
@@ -155,17 +164,22 @@ async function publish(h){
   if(h.cloudId&&h.editKey){const ok=await api('rpc/update_hunt',{p_id:h.cloudId,p_key:h.editKey,p_data:payload(h)});if(!ok)throw new Error('Nyckeln stämmer inte');return}
   const [row]=await api('rpc/create_hunt',{p_data:payload(h)});h.cloudId=row.id;h.editKey=row.edit_key;save(KEY,hunts);
 }
-const clean=o=>({name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),treasureImg:okImg(o.treasureImg),
-  stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),img:okImg(s.img),r:Math.max(5,+s.r||30)}))});
+const clean=o=>({mode:MODE(o),name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),treasureImg:okImg(o.treasureImg),
+  stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),title:String(s.title||''),opts:(Array.isArray(s.opts)?s.opts:[]).slice(0,4).map(x=>String(x??'')),ok:Math.min(3,Math.max(0,+s.ok||0)),img:okImg(s.img),r:Math.max(5,+s.r||30)}))});
 function qrMods(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=[];for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))m.push([x,y]);return{n,m}}
 function qrSvg(text){try{const {n,m}=qrMods(text),N=n+8;return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="QR-kod till jakten"><rect width="${N}" height="${N}" fill="#fff"/><path fill="#000" d="${m.map(([x,y])=>`M${x+4} ${y+4}h1v1h-1z`).join('')}"/></svg>`}catch(e){return ''}}
 function qrPng(text,file){const {n,m}=qrMods(text),N=n+8,k=Math.floor(1200/N),c=document.createElement('canvas');c.width=c.height=N*k;const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';m.forEach(([x,y])=>g.fillRect((x+4)*k,(y+4)*k,k,k));
   c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},'image/png')}
+const MODE=h=>h&&(h.mode==='tips'||h.mode==='tur')?h.mode:'skatt';
+const W={skatt:{name:'Skattjakt',stop:'kontroll',stops:'Kontroller',end:'Skatten hittad!',endMsg:'Skattens meddelande',endImg:'Bild på skatten',sign:'hitta skatten!',unlock:'låsa upp frågan',about:'Rätt svar på varje kluring visar nästa kontroll. Sist väntar skatten.'},
+ tips:{name:'Tipsrunda',stop:'kontroll',stops:'Frågor',end:'Tipsrundan klar!',endMsg:'Slutmeddelande',endImg:'Bild vid målet',sign:'gå tipsrundan!',unlock:'se frågan',about:'Flervalsfrågor (1, X, 2). Alla svar går vidare – poängen och facit visas i mål.'},
+ tur:{name:'Rundvandring',stop:'plats',stops:'Platser',end:'Rundan klar!',endMsg:'Slutmeddelande',endImg:'Bild vid målet',sign:'följ rundvandringen!',unlock:'läsa om platsen',about:'Berätta om varje plats med text och bild. Inga frågor – man går vidare när man läst.'}};
+const DEF={skatt:{intro:'Gå till första kontrollen och svara på frågan.',end:'Grattis, du hittade skatten!'},tips:{intro:'Gå till första kontrollen och svara på frågan. Facit kommer i mål!',end:'Bra kämpat – tack för att du gick tipsrundan!'},tur:{intro:'Gå till första platsen och läs om den.',end:'Tack för att du följde med på rundvandringen!'}};
 const slug=t=>(t||'skattjakt').toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'skattjakt';
 function printSign(h){const el=$('#sign');
   el.innerHTML=`<div class="sgn"><svg width="70" height="62" viewBox="0 0 26 23" aria-hidden="true"><path d="M13 2 L24 21 H2 Z" fill="none" stroke="#b5127a" stroke-width="2.4"/></svg>
-  <h1>${esc(h.name)}</h1><p class="big">Skanna koden med mobilkameran och hitta skatten!</p><div class="sq">${qrSvg(linkOf(h))}</div>
+  <h1>${esc(h.name)}</h1><p class="big">Skanna koden med mobilkameran och ${W[MODE(h)].sign}</p><div class="sq">${qrSvg(linkOf(h))}</div>
   ${h.intro?`<p>${esc(h.intro)}</p>`:''}<p class="lnk">${esc(linkOf(h))}</p><p class="small">Ingen app behövs – det öppnas i webbläsaren. Slå på platstjänster (GPS).</p></div>`;
   setTimeout(()=>{try{window.print()}catch(e){}},150)}
 let syncT=null;
@@ -229,7 +243,7 @@ function onMapClick(e){
   if(S.view==='edit'){S.hunt.stations.push({...ll,q:'',a:'',hint:'',r:30});S.sel=S.hunt.stations.length-1;persist();render();focusQ()}
   else if(S.view==='play'&&S.test){S.pos=ll;drawYou();renderPlay()}
 }
-const focusQ=()=>setTimeout(()=>{const el=$('#f_q');if(el)el.focus({preventScroll:false})},30);
+const focusQ=()=>setTimeout(()=>{const el=$('#f_t')||$('#f_q');if(el)el.focus({preventScroll:false})},30);
 
 /* ---------- geo ---------- */
 const R=6371000,rad=d=>d*Math.PI/180;
@@ -265,8 +279,8 @@ function render(){if(S.view==='home')renderHome();else if(S.view==='edit')render
 
 function renderHome(){
   $('#mapNote').textContent='';
-  const cards=hunts.map(h=>{const p=prog[h.id];const st=p?.done?'Avklarad':p?.idx?`På kontroll ${p.idx+1} av ${h.stations.length}`:`${h.stations.length} kontroller`;
-    const tag=h.player?' · från länk':h.cloudId?' · delad':h.sample?' · exempeljakt':'';
+  const cards=hunts.map(h=>{const p=prog[h.id];const st=p?.done?'Avklarad':p?.idx?`På kontroll ${p.idx+1} av ${h.stations.length}`:`${h.stations.length} ${W[MODE(h)].stops.toLowerCase()}`;
+    const tag=' · '+W[MODE(h)].name+(h.player?' · från länk':h.cloudId?' · delad':h.sample?' · exempel':'');
     const shareBox=S.share!==h.id?'':h.cloudId&&!S.shareMsg?`<label for="sl">Länk till jakten – skicka till spelarna</label><input id="sl" readonly value="${esc(linkOf(h))}">
       <div class="row" style="margin-top:8px"><button class="btn sm pri" data-copy>Kopiera länk</button>${navigator.share?'<button class="btn sm" data-native>Skicka…</button>':''}<a class="btn sm" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(linkOf(h))}" target="_blank" rel="noopener">Öppna</a><span class="tag" id="cpd"></span></div>
       <div class="qr">${window.qrcode?qrSvg(linkOf(h)):''}</div>
@@ -276,42 +290,56 @@ function renderHome(){
     <div class="row"><button class="btn pri" data-play="${esc(h.id)}" ${h.stations.length?'':'disabled'}>Spela</button>${h.player?'':`<button class="btn" data-edit="${esc(h.id)}">Redigera</button>
     <button class="btn sm" data-share="${esc(h.id)}" ${h.stations.length?'':'disabled'}>Dela</button>`}<button class="btn sm danger" data-del="${esc(h.id)}">${S.delAsk===h.id?'Säkert? Ta bort':'Ta bort'}</button></div>
     ${shareBox}</article>`}).join('');
-  $('#panel').innerHTML=`<h2 style="font-size:clamp(34px,6vw,48px)">Mina skattjakter</h2>
-  <p class="lead">Sätt ut kontroller på kartan, skriv en klurig fråga vid varje. Rätt svar visar nästa kontroll – och sist väntar skatten.</p>
-  <div class="row"><button class="btn pri" id="newH">+ Ny skattjakt</button></div>
+  $('#panel').innerHTML=`<h2 style="font-size:clamp(34px,6vw,48px)">Mina jakter</h2>
+  <p class="lead">Skattjakter, tipsrundor och rundvandringar. Sätt ut platser på kartan, skriv frågor eller berättelser och dela med en länk eller QR-kod.</p>
+  <div class="row"><button class="btn pri" id="newH">+ Ny runda</button></div>
   <div class="hunts">${cards||'<div class="empty">Inga jakter än. Skapa din första!</div>'}</div>`;
 }
 
 function renderEdit(){
-  const h=S.hunt,n=h.stations.length;
-  $('#mapNote').textContent=n?'Tryck på kartan för att lägga till en kontroll. Dra en ring för att flytta den.':'Tryck på kartan där den första kontrollen ska ligga.';
-  const list=h.stations.map((s,i)=>{const open=i===S.sel;
-    return `<div class="st ${open?'sel':''}"><button class="hd" data-sel="${i}" aria-expanded="${open}"><span class="num">${i+1}</span><span class="q">${esc(s.q)||'<em style="color:var(--mute)">Ingen fråga än</em>'}</span></button>
-    ${open?`<div class="bd"><div class="coords">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)} · ${i===0?'Start':i===n-1?'Sista kontrollen – rätt svar ger skatten':'Rätt svar visar kontroll '+(i+2)}</div>
-    <label for="f_q">Klurig fråga</label><textarea id="f_q" data-f="q">${esc(s.q)}</textarea>
+  const h=S.hunt,n=h.stations.length,m=MODE(h),w=W[m];
+  $('#mapNote').textContent=n?`Tryck på kartan för att lägga till en ${w.stop}. Dra en ring för att flytta den.`:`Tryck på kartan där den första ${w.stop}en ska ligga.`;
+  const list=h.stations.map((s,i)=>{const open=i===S.sel;const sum=m==='tur'?(s.title||s.q):s.q;
+    const what=i===n-1?(m==='skatt'?'Sista kontrollen – rätt svar ger skatten':'Sista '+w.stop+'en – sedan är rundan klar'):(m==='skatt'?'Rätt svar visar kontroll '+(i+2):m==='tips'?'Svaret visar kontroll '+(i+2):'"Gå vidare" visar plats '+(i+2));
+    let fields='';
+    if(m==='skatt')fields=`<label for="f_q">Klurig fråga</label><textarea id="f_q" data-f="q">${esc(s.q)}</textarea>
     <label for="f_a">Godkända svar <span class="tag">(separera med komma)</span></label><input id="f_a" data-f="a" value="${esc(s.a)}" autocomplete="off">
-    <label for="f_h">Ledtråd <span class="tag">(valfri)</span></label><input id="f_h" data-f="hint" value="${esc(s.hint)}">
+    <label for="f_h">Ledtråd <span class="tag">(valfri)</span></label><input id="f_h" data-f="hint" value="${esc(s.hint)}">`;
+    else if(m==='tips'){const o=s.opts||[];fields=`<label for="f_q">Fråga</label><textarea id="f_q" data-f="q">${esc(s.q)}</textarea>
+    <fieldset class="opts"><legend>Svarsalternativ – markera det rätta</legend>${[0,1,2,3].map(k=>`<div class="opt"><input type="radio" name="okr" id="ok${k}" data-ok="${k}" ${(s.ok??0)===k?'checked':''} aria-label="Alternativ ${k+1} är rätt"><input data-opt="${k}" value="${esc(o[k]||'')}" placeholder="${['1','X','2','Fjärde (valfritt)'][k]}" aria-label="Alternativ ${k+1}"></div>`).join('')}</fieldset>`}
+    else fields=`<label for="f_t">Rubrik</label><input id="f_t" data-f="title" value="${esc(s.title)}">
+    <label for="f_q">Text om platsen</label><textarea id="f_q" data-f="q" style="min-height:120px">${esc(s.q)}</textarea>`;
+    return `<div class="st ${open?'sel':''}"><button class="hd" data-sel="${i}" aria-expanded="${open}"><span class="num">${i+1}</span><span class="q">${esc(sum)||'<em style="color:var(--mute)">Inget innehåll än</em>'}</span></button>
+    ${open?`<div class="bd"><div class="coords">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)} · ${esc(what)}</div>${fields}
     <label for="f_r">Hur nära måste man vara? <span class="tag">(meter)</span></label><input id="f_r" data-f="r" type="number" min="5" max="500" inputmode="numeric" value="${esc(s.r)}">
-    ${imgField('f_img',s.img,'Bild vid frågan')}
+    ${imgField('f_img',s.img,m==='tur'?'Bild från platsen':'Bild vid frågan')}
     <div class="row" style="margin-top:12px"><button class="btn sm" data-mv="-1" ${i===0?'disabled':''}>Flytta upp</button><button class="btn sm" data-mv="1" ${i===n-1?'disabled':''}>Flytta ner</button>
     <button class="btn sm" data-here>Min position</button><button class="btn sm danger" data-rm>Ta bort</button></div></div>`:''}</div>`}).join('');
-  $('#panel').innerHTML=`<label for="h_n" style="margin-top:0">Jaktens namn</label><input id="h_n" data-h="name" value="${esc(h.name)}">
+  $('#panel').innerHTML=`<div class="seg" role="group" aria-label="Typ av runda">${Object.keys(W).map(k=>`<button class="btn sm" data-mode="${k}" aria-pressed="${m===k}">${W[k].name}</button>`).join('')}</div>
+  <p class="tag" style="margin:6px 0 0">${esc(w.about)}</p>
+  <label for="h_n">Namn</label><input id="h_n" data-h="name" value="${esc(h.name)}">
   <label for="h_i">Startmeddelande</label><textarea id="h_i" data-h="intro">${esc(h.intro)}</textarea>
-  <h2 style="font-size:28px;margin:22px 0 4px">Kontroller (${n})</h2>
-  ${list||'<div class="empty">Tryck på kartan för att sätta ut kontroll 1.</div>'}
+  <h2 style="font-size:28px;margin:22px 0 4px">${w.stops} (${n})</h2>
+  ${list||`<div class="empty">Tryck på kartan för att sätta ut ${w.stop} 1.</div>`}
   <label for="addC">Lägg till med koordinater</label><div class="row"><input id="addC" placeholder="59.3251, 18.0707" style="flex:1 1 180px"><button class="btn sm" id="addCB">Lägg till</button></div>
-  <label for="h_t">Skattens meddelande</label><textarea id="h_t" data-h="treasure">${esc(h.treasure)}</textarea>
-  ${imgField('h_img',h.treasureImg,'Bild på skatten')}
+  <label for="h_t">${w.endMsg}</label><textarea id="h_t" data-h="treasure">${esc(h.treasure)}</textarea>
+  ${imgField('h_img',h.treasureImg,w.endImg)}
   <div class="row" style="margin-top:18px"><button class="btn pri" id="doneEdit">Klar</button><button class="btn" id="tryIt" ${n?'':'disabled'}>Provspela</button></div>`;
 }
 
+const CHEST=`<svg viewBox="0 0 200 150" aria-label="Skattkista"><ellipse cx="100" cy="138" rx="80" ry="9" fill="#0002"/><rect x="30" y="66" width="140" height="68" rx="8" fill="#8a4b1f"/><rect x="30" y="66" width="140" height="12" fill="#6d3a16"/><path d="M30 66 Q100 4 170 66 Z" fill="#a55a24"/><circle cx="70" cy="58" r="9" fill="#f6c431"/><circle cx="96" cy="50" r="10" fill="#ffd84d"/><circle cx="124" cy="57" r="9" fill="#f6c431"/><rect x="88" y="78" width="24" height="26" rx="4" fill="#f6c431"/><rect x="96" y="66" width="8" height="68" fill="#f6c431" opacity=".6"/></svg>`;
+const FINISH=`<svg viewBox="0 0 200 150" aria-label="Mål"><ellipse cx="100" cy="140" rx="70" ry="7" fill="#0002"/><circle cx="100" cy="72" r="44" fill="none" stroke="#b5127a" stroke-width="9"/><circle cx="100" cy="72" r="62" fill="none" stroke="#b5127a" stroke-width="7"/><path d="M92 48 V112" stroke="#555" stroke-width="5"/><path d="M95 50 h34 l-17 14 l17 14 h-34 z" fill="#f26b1d"/><path d="M95 50 l34 28 h-34 z" fill="#fff"/></svg>`;
+const optList=s=>(s.opts||[]).map((t,k)=>({t:String(t||'').trim(),k})).filter(o=>o.t);
 function renderPlay(){
-  const h=S.hunt,n=h.stations.length;const p=prog[h.id]||(prog[h.id]={idx:0});
+  const h=S.hunt,n=h.stations.length,m=MODE(h),w=W[m];const p=prog[h.id]||(prog[h.id]={idx:0});
   const dots=h.stations.map((_,i)=>`<i class="${i<p.idx||p.done?'d':''} ${i===p.idx&&!p.done?'c':''}"></i>`).join('');
   if(p.done){
     $('#mapNote').textContent='';
-    $('#panel').innerHTML=`<div class="treasure"><svg viewBox="0 0 200 150" aria-label="Skattkista"><ellipse cx="100" cy="138" rx="80" ry="9" fill="#0002"/><rect x="30" y="66" width="140" height="68" rx="8" fill="#8a4b1f"/><rect x="30" y="66" width="140" height="12" fill="#6d3a16"/><path d="M30 66 Q100 4 170 66 Z" fill="#a55a24"/><circle cx="70" cy="58" r="9" fill="#f6c431"/><circle cx="96" cy="50" r="10" fill="#ffd84d"/><circle cx="124" cy="57" r="9" fill="#f6c431"/><rect x="88" y="78" width="24" height="26" rx="4" fill="#f6c431"/><rect x="96" y="66" width="8" height="68" fill="#f6c431" opacity=".6"/></svg>
-    <h2>Skatten hittad!</h2>${okImg(h.treasureImg)?`<img class="pic" src="${esc(h.treasureImg)}" alt="Skatten">`:''}<p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
+    let extra='';
+    if(m==='tips'){const ans=p.ans||[];const sc=h.stations.filter((s,i)=>ans[i]===(s.ok??0)).length;
+      extra=`<div class="score">${sc}<small> av ${n} rätt</small></div><ol class="facit">${h.stations.map((s,i)=>{const mine=(s.opts||[])[ans[i]],right=(s.opts||[])[s.ok??0],ok=ans[i]===(s.ok??0);
+        return `<li class="${ok?'r':'f'}"><b>${esc(s.q)||'Fråga '+(i+1)}</b><br>${ok?'Rätt':'Fel'}: du svarade ${esc(mine??'–')}${ok?'':` · rätt svar: ${esc(right??'–')}`}</li>`}).join('')}</ol>`}
+    $('#panel').innerHTML=`<div class="treasure">${m==='skatt'?CHEST:FINISH}<h2>${w.end}</h2>${extra}${okImg(h.treasureImg)?`<img class="pic" src="${esc(h.treasureImg)}" alt="">`:''}<p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
     <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="restart">Spela igen</button><button class="btn pri" id="toHome">Mina jakter</button></div></div>`;
     return;
   }
@@ -319,22 +347,35 @@ function renderPlay(){
   const gpsTxt=S.test?'Testläge: tryck på kartan för att flytta dig.':S.gps==='on'?(S.pos?.acc?`GPS aktiv (±${Math.round(S.pos.acc)} m)`:'GPS aktiv'):S.gps==='wait'?'Söker GPS…':'GPS är inte tillgänglig här. Slå på testläge och tryck på kartan för att prova.';
   $('#mapNote').textContent=gpsTxt;
   const arrow=d!==null?`<svg viewBox="0 0 72 72" style="transform:rotate(${bearing(S.pos,t).toFixed(0)}deg)"><path d="M36 4 L52 56 L36 46 L20 56 Z" fill="var(--org)" stroke="var(--ink)" stroke-width="2"/></svg>`:'';
+  const pic=okImg(t.img)?`<img class="pic" src="${esc(t.img)}" alt="">`:'';const bad=S.wrong?`<div class="msg bad">${esc(S.wrong)}</div>`:'';
+  let box='';
+  if(here&&m==='skatt')box=`<form class="qbox" id="ansF"><h3>Kontroll ${p.idx+1}</h3>${pic}<p>${esc(t.q)||'(Ingen fråga – tryck Svara)'}</p>
+    <label for="ans">Ditt svar</label><input id="ans" autocomplete="off" autocapitalize="off" enterkeyhint="send">
+    ${bad}${S.hint&&t.hint?`<div class="msg good">Ledtråd: ${esc(t.hint)}</div>`:''}
+    <div class="row" style="margin-top:10px"><button class="btn pri">Svara</button>${t.hint&&!S.hint?'<button type="button" class="btn" id="hintB">Visa ledtråd</button>':''}</div></form>`;
+  else if(here&&m==='tips')box=`<form class="qbox" id="ansF"><h3>Fråga ${p.idx+1}</h3>${pic}<p>${esc(t.q)}</p>
+    <fieldset class="choices"><legend class="vh">Välj svar</legend>${optList(t).map(o=>`<label class="ch"><input type="radio" name="ch" value="${o.k}"><span class="sym">${['1','X','2','3'][o.k]}</span><span>${esc(o.t)}</span></label>`).join('')||'<p class="tag">Inga alternativ – tryck Svara.</p>'}</fieldset>
+    ${bad}<div class="row" style="margin-top:10px"><button class="btn pri">Svara</button></div></form>`;
+  else if(here)box=`<div class="qbox"><h3>${esc(t.title)||'Plats '+(p.idx+1)}</h3>${pic}<p class="info">${esc(t.q)}</p>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="nextB">${p.idx>=n-1?'Avsluta rundan':'Gå vidare'}</button></div></div>`;
   $('#panel').innerHTML=`<h2 style="font-size:clamp(30px,5vw,40px)">${esc(h.name)}</h2><div class="prog" aria-label="Framsteg">${dots}</div>
   ${p.idx===0&&!S.pos?`<p class="lead">${esc(h.intro)}</p>`:''}
-  <div class="nav"><div class="compass" aria-hidden="true"><b>N</b>${arrow}</div><div><div class="tag">Till kontroll ${p.idx+1} av ${n}</div><div class="dist">${d!==null?fmtD(d):'–'}</div><div class="tag">${here?'Du är framme!':d!==null?`Kom inom ${t.r||30} m för att låsa upp frågan`:'Väntar på din position'}</div></div></div>
-  ${here?`<form class="qbox" id="ansF"><h3>Kontroll ${p.idx+1}</h3>${okImg(t.img)?`<img class="pic" src="${esc(t.img)}" alt="Bild till frågan">`:''}<p>${esc(t.q)||'(Ingen fråga – tryck Svara)'}</p>
-    <label for="ans">Ditt svar</label><input id="ans" autocomplete="off" autocapitalize="off" enterkeyhint="send">
-    ${S.wrong?`<div class="msg bad">${esc(S.wrong)}</div>`:''}${S.hint&&t.hint?`<div class="msg good">Ledtråd: ${esc(t.hint)}</div>`:''}
-    <div class="row" style="margin-top:10px"><button class="btn pri">Svara</button>${t.hint&&!S.hint?'<button type="button" class="btn" id="hintB">Visa ledtråd</button>':''}</div></form>`:''}
+  <div class="nav"><div class="compass" aria-hidden="true"><b>N</b>${arrow}</div><div><div class="tag">Till ${w.stop} ${p.idx+1} av ${n}</div><div class="dist">${d!==null?fmtD(d):'–'}</div><div class="tag">${here?'Du är framme!':d!==null?`Kom inom ${t.r||30} m för att ${w.unlock}`:'Väntar på din position'}</div></div></div>
+  ${box}
   <div class="row" style="margin-top:12px"><button class="btn sm" id="testB" aria-pressed="${S.test}">${S.test?'Stäng av testläge':'Testläge'}</button><button class="btn sm" id="ctr">Centrera</button><button class="btn sm danger" id="reset">Börja om</button></div>`;
 }
+function advance(){const h=S.hunt,p=prog[h.id],t=h.stations[p.idx];S.wrong='';S.hint=false;
+  if(p.idx>=h.stations.length-1)p.done=true;else p.idx++;save(PKEY,prog);render();
+  if(!p.done){const nx=h.stations[p.idx];fit([[t.lat,t.lng],[nx.lat,nx.lng]])}}
 
 /* ---------- händelser ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   const byId=id=>hunts.find(x=>x.id===id);
   if(b.id==='homeBtn'||b.id==='toHome'||b.id==='doneEdit'){setView('home');return}
-  if(b.id==='newH'){const h={id:uid(),name:'Min skattjakt',intro:'Gå till första kontrollen och svara på frågan.',treasure:'Grattis, du hittade skatten!',stations:[]};hunts.unshift(h);persist();setView('edit',h);return}
+  if(b.id==='newH'){const h={id:uid(),name:'Min runda',intro:DEF.skatt.intro,treasure:DEF.skatt.end,stations:[]};hunts.unshift(h);persist();setView('edit',h);return}
+  if(d.mode){const H=S.hunt;if(Object.values(DEF).some(x=>x.end===H.treasure))H.treasure=DEF[d.mode].end;if(Object.values(DEF).some(x=>x.intro===H.intro))H.intro=DEF[d.mode].intro;H.mode=d.mode;if(d.mode==='tips')S.hunt.stations.forEach(s=>{if(!s.opts)s.opts=['','','',''],s.ok=0});persist();render();return}
+  if(b.id==='nextB'){advance();return}
   if(d.play){const h=byId(d.play);setView('play',h);return}
   if(d.edit){setView('edit',byId(d.edit));return}
   if(d.share){if(S.share===d.share){S.share=null;renderHome();return}const h=byId(d.share);S.share=h.id;S.shareMsg='Publicerar…';renderHome();
@@ -342,39 +383,42 @@ document.addEventListener('click',e=>{
   if('copy' in d){const v=$('#sl').value;navigator.clipboard?.writeText(v).then(()=>$('#cpd').textContent='Kopierad!',()=>{$('#sl').select();$('#cpd').textContent='Markerad – kopiera manuellt.'});return}
   if('qrpng' in d){const h=byId(S.share);qrPng(linkOf(h),'qr-'+slug(h.name)+'.png');return}
   if('sign' in d){printSign(byId(S.share));return}
-  if('native' in d){const h=byId(S.share);navigator.share({title:h.name,text:'Hitta skatten! '+h.name,url:linkOf(h)}).catch(()=>{});return}
+  if('native' in d){const h=byId(S.share);navigator.share({title:h.name,text:h.name,url:linkOf(h)}).catch(()=>{});return}
   if(d.del){if(S.delAsk!==d.del){S.delAsk=d.del;renderHome();return}const dh=byId(d.del);if(dh?.cloudId&&dh.editKey)api('rpc/delete_hunt',{p_id:dh.cloudId,p_key:dh.editKey}).catch(()=>{});hunts=hunts.filter(x=>x.id!==d.del);delete prog[d.del];persist();save(PKEY,prog);S.delAsk=null;renderHome();return}
   if(d.sel!==undefined){const i=+d.sel;S.sel=S.sel===i?-1:i;render();if(S.sel>=0&&map)map.panTo([S.hunt.stations[i].lat,S.hunt.stations[i].lng]);return}
   if(d.mv){const st=S.hunt.stations,i=S.sel,j=i+(+d.mv);[st[i],st[j]]=[st[j],st[i]];S.sel=j;persist();render();return}
   if(d.rmimg){if(d.rmimg==='h_img')S.hunt.treasureImg='';else S.hunt.stations[S.sel].img='';persist();render();return}
   if('rm' in d){S.hunt.stations.splice(S.sel,1);S.sel=-1;persist();render();return}
-  if('here' in d){const s=S.hunt.stations[S.sel];b.textContent='Hämtar…';onceGPS(ll=>{if(ll){Object.assign(s,ll);persist();render();map.panTo([ll.lat,ll.lng])}else b.textContent='GPS ej tillgänglig'});return}
+  if('here' in d){const s=S.hunt.stations[S.sel];b.textContent='Hämtar…';onceGPS(ll=>{if(ll){Object.assign(s,ll);persist();render();map&&map.panTo([ll.lat,ll.lng])}else b.textContent='GPS ej tillgänglig'});return}
   if(b.id==='addCB'){const m=$('#addC').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);if(!m){$('#addC').value='';$('#addC').placeholder='Skriv t.ex. 59.3251, 18.0707';return}
-    S.hunt.stations.push({lat:+m[1],lng:+m[2],q:'',a:'',hint:'',r:30});S.sel=S.hunt.stations.length-1;persist();render();map.panTo([+m[1],+m[2]]);focusQ();return}
+    S.hunt.stations.push({lat:+m[1],lng:+m[2],q:'',a:'',hint:'',r:30});S.sel=S.hunt.stations.length-1;persist();render();map&&map.panTo([+m[1],+m[2]]);focusQ();return}
   if(b.id==='tryIt'){delete prog[S.hunt.id];save(PKEY,prog);setView('play',S.hunt);return}
   if(b.id==='hintB'){S.hint=true;renderPlay();return}
   if(b.id==='testB'){S.test=!S.test;if(S.test&&!S.pos&&map){const c=map.getCenter();S.pos={lat:c.lat,lng:c.lng}}drawYou();renderPlay();return}
-  if(b.id==='ctr'){if(S.pos)map.setView([S.pos.lat,S.pos.lng],17);return}
+  if(b.id==='ctr'){if(S.pos&&map)map.setView([S.pos.lat,S.pos.lng],17);return}
   if(b.id==='reset'||b.id==='restart'){prog[S.hunt.id]={idx:0};save(PKEY,prog);S.wrong='';S.hint=false;render();fit([[S.hunt.stations[0].lat,S.hunt.stations[0].lng]]);return}
 });
 document.addEventListener('submit',e=>{
   if(e.target.id!=='ansF')return;e.preventDefault();
-  const h=S.hunt,p=prog[h.id],t=h.stations[p.idx],v=$('#ans').value;
-  if(!t.a.trim()||correct(v,t.a)){S.wrong='';S.hint=false;if(p.idx>=h.stations.length-1)p.done=true;else p.idx++;save(PKEY,prog);render();
-    if(!p.done){const nx=h.stations[p.idx];fit([[t.lat,t.lng],[nx.lat,nx.lng]])}}
+  const h=S.hunt,p=prog[h.id],t=h.stations[p.idx],v=$('#ans')?.value||'';
+  if(MODE(h)==='tips'){const c=document.querySelector('input[name=ch]:checked');
+    if(!c&&optList(t).length){S.wrong='Välj ett alternativ först.';renderPlay();return}
+    (p.ans=p.ans||[])[p.idx]=c?+c.value:-1;advance();return}
+  if(!t.a.trim()||correct(v,t.a)){advance()}
   else{S.wrong=v.trim()?'Inte riktigt – försök igen!':'Skriv ett svar först.';renderPlay();setTimeout(()=>$('#ans')?.focus(),20)}
 });
 document.addEventListener('change',async e=>{
-  const el=e.target;if(!el.dataset.img||S.view!=='edit'||!el.files?.[0])return;
+  const el=e.target;if(el.dataset.ok!==undefined&&S.view==='edit'&&S.sel>=0){S.hunt.stations[S.sel].ok=+el.dataset.ok;persist();return}if(!el.dataset.img||S.view!=='edit'||!el.files?.[0])return;
   const h=S.hunt,i=S.sel,id=el.dataset.img,st=$('#'+id+'_st');st.textContent='Laddar upp…';
   try{const url=await uploadImg(el.files[0]);if(id==='h_img')h.treasureImg=url;else if(h.stations[i])h.stations[i].img=url;persist();if(S.hunt===h)render()}
   catch(err){if(st)st.textContent='Uppladdningen misslyckades. Kontrollera nätet och försök igen.'}
 });
 document.addEventListener('input',e=>{
   const el=e.target;if(S.view!=='edit')return;
+  if(el.dataset.opt!==undefined&&S.sel>=0){const s=S.hunt.stations[S.sel];s.opts=s.opts||['','','',''];s.opts[+el.dataset.opt]=el.value;persist();return}
   if(el.dataset.h){S.hunt[el.dataset.h]=el.value;persist();return}
   if(el.dataset.f&&S.sel>=0){const s=S.hunt.stations[S.sel];s[el.dataset.f]=el.dataset.f==='r'?Math.max(5,+el.value||30):el.value;persist();
-    if(el.dataset.f==='q'){const q=document.querySelector('.st.sel .q');if(q)q.textContent=el.value||'Ingen fråga än'}if(el.dataset.f==='r')drawCourse()}
+    if(el.dataset.f==='q'||el.dataset.f==='title'){const q=document.querySelector('.st.sel .q'),s2=S.hunt.stations[S.sel];if(q)q.textContent=(MODE(S.hunt)==='tur'?(s2.title||s2.q):s2.q)||'Inget innehåll än'}if(el.dataset.f==='r')drawCourse()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='addC'){e.preventDefault();$('#addCB').click()}});
 
