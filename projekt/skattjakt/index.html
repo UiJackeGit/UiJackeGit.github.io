@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#b5127a">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Skattjakt">
 <title>Skattjakt</title>
 <meta name="claude:search" content="En skattjaktsapp där man sätter ut kontroller på en karta, skriver en klurig fråga vid varje kontroll och låter rätt svar avslöja nästa position. Spelaren går med GPS från kontroll till kontroll och hittar till sist skatten. Ser ut som en orienteringskarta med magentafärgade kontrollringar, liknar en tipspromenad eller geocaching.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -35,11 +41,13 @@ a.btn{color:var(--ink)}
 header{display:flex;align-items:center;gap:12px;padding:10px max(3vw,14px);border-bottom:2px solid var(--mag);background:var(--card)}
 header h1{font-size:28px;font-weight:800;display:flex;align-items:center;gap:8px}
 header .sp{flex:1}
+.netb{font:600 13px Barlow,sans-serif;padding:4px 10px;border-radius:20px;background:var(--org);color:#fff;white-space:nowrap}
 #crumb{color:var(--mute);font-size:14px}
 </style>
 <header>
   <h1><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3 L24 22 H2 Z" fill="none" stroke="var(--mag)" stroke-width="3"/></svg>Skattjakt</h1>
   <span id="crumb"></span><span class="sp"></span>
+  <span id="netB" class="netb" hidden>Offline</span>
   <button class="btn sm" id="homeBtn" hidden>Mina jakter</button>
 </header>
 
@@ -412,7 +420,7 @@ function setView(v,h){
   $('#homeBtn').hidden=v==='home';
   $('#crumb').textContent=v==='edit'?'· Bygg banan':v==='play'?'· Spelar':'';
   if(v!=='home'){ensureMap();drawYou();if(h){const p=prog[h.id]||{idx:0};const pts=(v==='play'?h.stations.slice(0,Math.min(p.idx,h.stations.length-1)+1):h.stations).map(s=>[s.lat,s.lng]);fit(pts)}}
-  if(v==='play')startGPS();
+  if(v==='play'){startGPS();prepOffline(h)}
   render();
 }
 function render(){if(S.view==='home')renderHome();else if(S.view==='edit')renderEdit();else renderPlay();drawCourse()}
@@ -433,6 +441,7 @@ function renderHome(){
   $('#panel').innerHTML=`<h2 style="font-size:clamp(34px,6vw,48px)">Mina jakter</h2>
   <p class="lead">Skattjakter, tipsrundor och rundvandringar. Sätt ut platser på kartan, skriv frågor eller berättelser och dela med en länk eller QR-kod.</p>
   <div class="row"><button class="btn pri" id="newH">+ Ny runda</button></div>
+  ${standalone()?'':`<p class="tag" style="margin-top:12px">Tips: lägg appen på hemskärmen (Safari: Dela → <b>Lägg till på hemskärmen</b>). Öppna jakten en gång med täckning, sedan går den att spela även där nätet saknas.</p>`}
   <div class="hunts">${cards||'<div class="empty">Inga jakter än. Skapa din första!</div>'}</div>${acctBox()}`;
 }
 
@@ -476,11 +485,13 @@ function renderPlay(){
   if(p.done){
     $('#mapNote').textContent='';
     let extra='';
-    if(m==='tips'){const ans=p.ans||[];const cor=i=>p.cor?.[i]??h.stations[i].ok??0;const sc=h.stations.filter((s,i)=>ans[i]===cor(i)).length;
-      extra=`<div class="score">${sc}<small> av ${n} rätt</small></div><ol class="facit">${h.stations.map((s,i)=>{const mine=(s.opts||[])[ans[i]],right=(s.opts||[])[cor(i)],ok=ans[i]===cor(i);
+    if(m==='tips'){const ans=p.ans||[];const cor=i=>remote(h)?p.cor?.[i]:(p.cor?.[i]??h.stations[i].ok??0);const sc=h.stations.filter((s,i)=>ans[i]===cor(i)).length;
+      const unknown=remote(h)&&h.stations.some((s,i)=>cor(i)==null);
+      if(unknown){setTimeout(()=>fetchFacit(h),0);extra=`<div class="msg good">Du har svarat på alla frågor! Poäng och facit visas när du har täckning igen.</div><div class="row" style="justify-content:center"><button class="btn sm" id="facitB">Hämta facit nu</button></div>`}
+      else{extra=`<div class="score">${sc}<small> av ${n} rätt</small></div><ol class="facit">${h.stations.map((s,i)=>{const mine=(s.opts||[])[ans[i]],right=(s.opts||[])[cor(i)],ok=ans[i]===cor(i);
         return `<li class="${ok?'r':'f'}"><b>${esc(s.q)||'Fråga '+(i+1)}</b><br>${ok?'Rätt':'Fel'}: du svarade ${esc(mine??'–')}${ok?'':` · rätt svar: ${esc(right??'–')}`}</li>`}).join('')}</ol>`;
       if(h.cloudId){const secs=Math.max(0,Math.round(((p.t1||Date.now())-(p.t0||Date.now()))/1000));
-        extra+=`<section class="boardbox"><h3>Topplista</h3><p class="tag">Din tid: ${fmtT(secs)}</p>${p.scoreId?'':`<form id="boardF" class="row"><label for="bn" class="vh">Ditt namn</label><input id="bn" maxlength="30" placeholder="Ditt namn" value="${esc(myName())}" style="flex:1 1 160px" autocomplete="nickname"><button class="btn pri sm">Lägg till</button></form>`}<div id="boardList"></div></section>`}}
+        extra+=`<section class="boardbox"><h3>Topplista</h3><p class="tag">Din tid: ${fmtT(secs)}</p>${p.scoreId?'':`<form id="boardF" class="row"><label for="bn" class="vh">Ditt namn</label><input id="bn" maxlength="30" placeholder="Ditt namn" value="${esc(myName())}" style="flex:1 1 160px" autocomplete="nickname"><button class="btn pri sm">Lägg till</button></form>`}<div id="boardList"></div></section>`}}}
     setTimeout(()=>{if($('#boardList'))loadBoard(h,'#boardList')},0);
     $('#panel').innerHTML=`<div class="treasure">${m==='skatt'?CHEST:FINISH}<h2>${w.end}</h2>${extra}${okImg(h.treasureImg)?`<img class="pic" src="${esc(h.treasureImg)}" alt="">`:''}<p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
     <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="restart">Spela igen</button><button class="btn pri" id="toHome">Mina jakter</button></div></div>`;
@@ -513,7 +524,25 @@ async function loadBoard(h,sel){const el=$(sel);if(!el)return;el.innerHTML='<p c
   try{const rows=await api(`scores?hunt_id=eq.${encodeURIComponent(h.cloudId)}&select=id,name,score,total,secs&order=score.desc,secs.asc&limit=20`);const me=(prog[h.id]||{}).scoreId;const box=$(sel);if(!box)return;
     box.innerHTML=rows.length?`<ol class="board">${rows.map(r=>`<li class="${r.id===me?'me':''}"><span class="nm">${esc(r.name)}</span><b>${+r.score}/${+r.total}</b><span class="t">${fmtT(+r.secs)}</span></li>`).join('')}</ol>`:'<p class="tag">Ingen på listan än – bli först!</p>'}
   catch(e){const box=$(sel);if(box)box.innerHTML='<p class="tag">Kunde inte hämta topplistan.</p>'}}
+const standalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
 const remote=h=>!!(h.cloudId&&!h.editKey);
+/* ---------- offline ---------- */
+const isOff=()=>navigator.onLine===false;
+async function sha256hex(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function offlineCheck(h,idx,v){const list=h.ah?.[idx];if(!Array.isArray(list))return null;if(!list.length)return true;return list.includes(await sha256hex(h.cloudId+':'+norm(v)))}
+// Gör jakten spelbar utan täckning: hämta svarsfingeravtryck och förhandsladda bilder.
+async function prepOffline(h){
+  if(!h?.cloudId||isOff())return;
+  if(remote(h)&&MODE(h)==='skatt'){try{const ah=await api('rpc/answer_hashes',{p_id:h.cloudId});if(Array.isArray(ah)){h.ah=ah;save(KEY,hunts)}}catch(e){}}
+  [h.treasureImg,...h.stations.map(s=>s.img)].filter(okImg).forEach(u=>{try{fetch(u,{mode:'no-cors'}).catch(()=>{})}catch(e){}});
+}
+async function fetchFacit(h){const p=prog[h.id];if(!p||isOff())return;let changed=false;
+  for(let i=0;i<h.stations.length;i++){if(p.ans?.[i]===undefined||(p.cor&&p.cor[i]!=null))continue;
+    try{const r=await api('rpc/check_tip',{p_id:h.cloudId,p_idx:i,p_choice:p.ans[i]});if(r&&isFinite(r.correct)){(p.cor=p.cor||[])[i]=+r.correct;changed=true}}catch(e){break}}
+  if(changed){save(PKEY,prog);if(S.view==='play'&&S.hunt===h)renderPlay()}}
+function netBadge(){const off=isOff();document.body.classList.toggle('offline',off);const b=$('#netB');if(b)b.hidden=!off}
+addEventListener('online',()=>{netBadge();if(S.view==='play'&&S.hunt){prepOffline(S.hunt);if(prog[S.hunt.id]?.done)fetchFacit(S.hunt)}});
+addEventListener('offline',netBadge);
 function setBusy(){const b=$('#ansF .btn.pri');if(b){b.disabled=true;b.textContent='Kontrollerar…'}}
 function advance(){const h=S.hunt,p=prog[h.id],t=h.stations[p.idx];S.wrong='';S.hint=false;
   if(p.idx>=h.stations.length-1){p.done=true;p.t1=Date.now()}else p.idx++;save(PKEY,prog);render();
@@ -527,6 +556,7 @@ document.addEventListener('click',e=>{
   if(b.id==='newH'){const h={id:uid(),name:'Min runda',intro:DEF.skatt.intro,treasure:DEF.skatt.end,stations:[]};hunts.unshift(h);persist();setView('edit',h);return}
   if(d.mode){const H=S.hunt;if(Object.values(DEF).some(x=>x.end===H.treasure))H.treasure=DEF[d.mode].end;if(Object.values(DEF).some(x=>x.intro===H.intro))H.intro=DEF[d.mode].intro;H.mode=d.mode;if(d.mode==='tips')S.hunt.stations.forEach(s=>{if(!s.opts)s.opts=['','','',''],s.ok=0});persist();render();return}
   if(b.id==='nextB'){advance();return}
+  if(b.id==='facitB'){b.disabled=true;b.textContent='Hämtar…';fetchFacit(S.hunt).finally(()=>{if(b.isConnected){b.disabled=false;b.textContent=isOff()?'Ingen täckning – försök igen':'Hämta facit nu'}});return}
   if(d.board){S.board=S.board===d.board?null:d.board;renderHome();if(S.board)loadBoard(byId(d.board),'#cardBoard');return}
   if(d.acct){const a=d.acct;
     if(a==='enter'){S.acctEnter=!S.acctEnter;S.acctMsg='';renderHome();setTimeout(()=>$('#ci')?.focus(),20);return}
@@ -574,10 +604,15 @@ document.addEventListener('submit',e=>{
     if(!c&&optList(t).length){S.wrong='Välj ett alternativ först.';renderPlay();return}
     const ch=c?+c.value:-1,i=p.idx,save1=k=>{(p.ans=p.ans||[])[i]=ch;(p.cor=p.cor||[])[i]=k;S.busy=false;advance()};
     if(!remote(h)){save1(t.ok??0);return}
-    S.busy=true;setBusy();api('rpc/check_tip',{p_id:h.cloudId,p_idx:i,p_choice:ch}).then(r=>save1(r&&isFinite(r.correct)?+r.correct:-1),fail);return}
+    if(isOff()){save1(null);return}
+    S.busy=true;setBusy();api('rpc/check_tip',{p_id:h.cloudId,p_idx:i,p_choice:ch}).then(r=>save1(r&&isFinite(r.correct)?+r.correct:null),()=>save1(null));return}
   if(!remote(h)){if(!t.a.trim()||correct(v,t.a))advance();else{S.wrong=v.trim()?'Inte riktigt – försök igen!':'Skriv ett svar först.';renderPlay();setTimeout(()=>$('#ans')?.focus(),20)}return}
   if(!v.trim()){S.wrong='Skriv ett svar först.';renderPlay();return}
-  S.busy=true;setBusy();api('rpc/check_answer',{p_id:h.cloudId,p_idx:p.idx,p_answer:v}).then(ok=>{S.busy=false;if(ok===true)advance();else{S.wrong='Inte riktigt – försök igen!';renderPlay();setTimeout(()=>{const a=$('#ans');if(a){a.value=v;a.focus()}},20)}},fail);return;
+  const verdict=ok=>{S.busy=false;if(ok===true)advance();else{S.wrong='Inte riktigt – försök igen!';renderPlay();setTimeout(()=>{const a=$('#ans');if(a){a.value=v;a.focus()}},20)}};
+  const offTry=async()=>{const ok=await offlineCheck(h,p.idx,v);if(ok===null){S.busy=false;S.wrong='Ingen täckning just nu. Svaret kan kontrolleras när du får täckning igen – försök om en stund.';renderPlay();setTimeout(()=>{const a=$('#ans');if(a)a.value=v},20);return}verdict(ok)};
+  S.busy=true;setBusy();
+  if(isOff()){offTry();return}
+  api('rpc/check_answer',{p_id:h.cloudId,p_idx:p.idx,p_answer:v}).then(verdict,offTry);return;
 });
 document.addEventListener('change',async e=>{
   const el=e.target;if(el.dataset.ok!==undefined&&S.view==='edit'&&S.sel>=0){S.hunt.stations[S.sel].ok=+el.dataset.ok;persist();return}if(!el.dataset.img||S.view!=='edit'||!el.files?.[0])return;
@@ -616,6 +651,8 @@ async function openLink(){
   }
 }
 openLink();
+netBadge();
+if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 }
 </script>
 <div id="sign"></div>
