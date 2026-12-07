@@ -144,7 +144,32 @@ $('sheetClose').onclick = closeSheet;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); endPlacing(); } });
 
 let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); }
+function toast(msg, ms = 3200) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, ms); }
+
+// ---------- Bilder och video ----------
+const MAX_VIDEO = 50 * 1024 * 1024; // samma gräns som lagringen i kontot
+const EXT_MIME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', gif: 'image/gif',
+  mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm', '3gp': 'video/3gpp' };
+const MIME_EXT = Object.fromEntries(Object.entries(EXT_MIME).reverse().map(([e, m]) => [m, e]));
+const isVideo = b => /^video\//.test(b && b.type || '');
+const extOf = name => ((name || '').match(/\.(\w{1,5})$/) || [])[1]?.toLowerCase() || '';
+function withType(f) { // vissa telefoner lämnar filtypen tom
+  if (f.type) return f;
+  const t = EXT_MIME[extOf(f.name)];
+  return t ? new File([f], f.name, { type: t }) : f;
+}
+function acceptMedia(files) {
+  const ok = []; let big = 0;
+  for (const f0 of files) { const f = withType(f0); if (isVideo(f) && f.size > MAX_VIDEO) big++; else ok.push(f); }
+  if (big) toast(`${big === 1 ? 'En video är' : big + ' videor är'} större än 50 MB och lades inte till. Korta klippet i telefonen först.`, 6000);
+  return ok;
+}
+function mediaHtml(blob, alt) { // miniatyr: bild, eller videons första bildruta med en play-symbol
+  const u = URL.createObjectURL(blob); urls.push(u);
+  return isVideo(blob)
+    ? `<video src="${u}#t=0.1" muted playsinline preload="metadata" aria-label="Video"></video><span class="play" aria-hidden="true"></span>`
+    : `<img alt="${alt}" src="${u}">`;
+}
 
 // ---------- Placera ny markering med hårkors ----------
 let placing = null; // callback(lat, lon)
@@ -185,9 +210,10 @@ function editPlace(p, isNew, pendingFiles = []) {
       </div>
       <label class="f" for="pfNotes">Anteckningar</label>
       <textarea class="inp" id="pfNotes" placeholder="Vind, vattentemperatur, botten …">${esc(p.notes)}</textarea>
-      <label class="f">Bilder</label>
+      <label class="f">Bilder och video</label>
       <div class="thumbs" id="pfThumbs"></div>
-      <label class="btn ghost" style="display:inline-flex;align-items:center">+ Lägg till bild<input type="file" id="pfAdd" accept="image/*" multiple hidden></label>
+      <label class="btn ghost" style="display:inline-flex;align-items:center">+ Bild eller video<input type="file" id="pfAdd" accept="image/*,video/*" multiple hidden></label>
+      <p class="meta">Video får vara högst 50 MB.</p>
       <div class="actions">
         <button class="btn primary" type="submit">Spara</button>
         <button class="btn" type="button" id="pfMove">Flytta på kartan</button>
@@ -198,7 +224,7 @@ function editPlace(p, isNew, pendingFiles = []) {
 
   const form = $('pf');
   const keep = [...(p.photos || [])];     // befintliga bild-id
-  const add = [...pendingFiles];           // nya File-objekt
+  const add = acceptMedia(pendingFiles);   // nya File-objekt
   const syncType = () => { $('fishFields').hidden = form.type.value === 'grynna'; };
   form.querySelectorAll('input[name=type]').forEach(r => r.onchange = syncType); syncType();
 
@@ -209,17 +235,16 @@ function editPlace(p, isNew, pendingFiles = []) {
       box.append(thumb(ph.blob, () => { keep.splice(keep.indexOf(id), 1); drawThumbs(); }));
     }
     add.forEach((f, i) => box.append(thumb(f, () => { add.splice(i, 1); drawThumbs(); })));
-    if (!box.children.length) box.innerHTML = '<span class="meta">Inga bilder än.</span>';
+    if (!box.children.length) box.innerHTML = '<span class="meta">Inga bilder eller videor än.</span>';
   }
   function thumb(blob, onRemove) {
-    const u = URL.createObjectURL(blob); urls.push(u);
     const fig = document.createElement('figure');
-    fig.innerHTML = `<img alt="Bild" src="${u}"><button type="button" aria-label="Ta bort bild">×</button>`;
+    fig.innerHTML = `${mediaHtml(blob, 'Bild')}<button type="button" aria-label="Ta bort">×</button>`;
     fig.querySelector('button').onclick = onRemove;
     return fig;
   }
   drawThumbs();
-  $('pfAdd').onchange = e => { add.push(...e.target.files); e.target.value = ''; drawThumbs(); };
+  $('pfAdd').onchange = e => { add.push(...acceptMedia(e.target.files)); e.target.value = ''; drawThumbs(); };
   $('pfMove').onclick = () => {
     const draft = collect();
     beginPlacing((lat, lon) => editPlace({ ...draft, lat, lon, photos: keep }, isNew, add));
@@ -261,8 +286,9 @@ function confirmDelete(p) {
   };
 }
 
-// Förminska bilder till max 1600 px så att lagringen räcker länge
+// Förminska bilder till max 1600 px så att lagringen räcker länge. Video sparas som den är.
 async function shrink(file) {
+  if (isVideo(file)) return file;
   try {
     const bmp = await createImageBitmap(file);
     const s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
@@ -300,12 +326,12 @@ async function showPlace(id) {
   const box = $('spThumbs');
   for (const pid of p.photos || []) {
     const ph = await DB.getPhoto(pid).catch(() => null); if (!ph) continue;
-    const u = URL.createObjectURL(ph.blob); urls.push(u);
-    const fig = document.createElement('figure'); fig.innerHTML = `<img alt="Fångstbild" src="${u}">`;
+    const fig = document.createElement('figure'); fig.innerHTML = mediaHtml(ph.blob, 'Fångstbild');
     fig.onclick = () => {
-      openSheet(p.name || t.label, `<div class="big"><img alt="Fångstbild"></div><div class="actions"><button class="btn" id="bkBack">Tillbaka</button></div>`);
+      const vid = isVideo(ph.blob);
+      openSheet(p.name || t.label, `<div class="big">${vid ? '<video controls playsinline autoplay></video>' : '<img alt="Fångstbild">'}</div><div class="actions"><button class="btn" id="bkBack">Tillbaka</button></div>`);
       const big = URL.createObjectURL(ph.blob); urls.push(big);
-      $('sheetBody').querySelector('img').src = big;
+      $('sheetBody').querySelector(vid ? 'video' : 'img').src = big;
       $('bkBack').onclick = () => showPlace(id);
     };
     box.append(fig);
@@ -318,9 +344,10 @@ async function showPlace(id) {
 
 // ---------- Fångstbild: tagga plats från bildens GPS, annars min position ----------
 $('photoIn').onchange = async e => {
-  const files = [...e.target.files]; e.target.value = '';
+  const files = acceptMedia([...e.target.files]); e.target.value = '';
   if (!files.length) return;
-  const ex = await readExif(files[0]);
+  const img = files.find(f => !isVideo(f));
+  const ex = img ? await readExif(img) : {};
   const base = { id: uid(), type: 'fangst', photos: [], date: ex.date || localNow() };
   if (ex.lat != null) {
     toast('Platsen hämtades från bildens GPS-data');
@@ -328,10 +355,10 @@ $('photoIn').onchange = async e => {
     return editPlace({ ...base, lat: ex.lat, lon: ex.lon }, true, files);
   }
   if (fix && Date.now() - fix.t < 120000) {
-    toast('Bilden saknar GPS – taggad på din position');
+    toast(`${img ? 'Bilden' : 'Videon'} saknar GPS – taggad på din position`);
     return editPlace({ ...base, lat: fix.lat, lon: fix.lon }, true, files);
   }
-  toast('Bilden saknar GPS – välj platsen på kartan');
+  toast(`${img ? 'Bilden' : 'Videon'} saknar GPS – välj platsen på kartan`);
   beginPlacing((lat, lon) => editPlace({ ...base, lat, lon }, true, files));
 };
 
@@ -357,7 +384,8 @@ function showList() {
     <input class="inp" id="lq" type="search" placeholder="Sök namn, art, anteckning" value="${esc(listQuery)}">
     <div class="chips">${chips}</div>
     <ul class="list" id="lst"></ul>
-    <div class="actions"><button class="btn" id="exp">Exportera</button><label class="btn" style="display:inline-flex;align-items:center">Importera<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+    <div class="actions"><button class="btn" id="exp">Ladda ner backup (zip)</button><label class="btn" style="display:inline-flex;align-items:center">Återställ backup<input type="file" id="imp" accept=".zip,.json,application/zip,application/json" hidden></label></div>
+    <p class="meta">Backupen innehåller platser, rutter, bilder, videor, inställningar och en kopia av appen.</p>
     <p class="meta" data-sync-status></p>`);
   if (window.FeskSync) FeskSync.renderStatus();
   const draw = () => {
@@ -370,43 +398,107 @@ function showList() {
     $('lst').innerHTML = rows.length ? rows.map(({ p, d }) => `<li data-id="${esc(p.id)}">
       <span class="dot" style="background:${TYPES[p.type].color}"></span>
       <span class="t"><b>${esc(p.name || TYPES[p.type].label)}</b><span class="meta">${esc([p.species, p.weight && p.weight + ' kg', p.date && p.date.slice(0, 10)].filter(Boolean).join(' · '))}</span></span>
-      <span class="d">${d != null ? d.toFixed(1).replace('.', ',') + ' M' : ''}${(p.photos || []).length ? ' · ' + p.photos.length + ' bild' : ''}</span></li>`).join('')
+      <span class="d">${d != null ? d.toFixed(1).replace('.', ',') + ' M' : ''}${(p.photos || []).length ? ' · ' + p.photos.length + (p.photos.length === 1 ? ' bild/video' : ' bilder/videor') : ''}</span></li>`).join('')
       : `<li class="empty">${places.length ? 'Inget matchar.' : 'Inga platser än. Tryck på <b>Markera</b> eller <b>Fångst</b> för att lägga till din första.'}</li>`;
   };
   draw();
   $('lq').oninput = e => { listQuery = e.target.value; draw(); };
   $('sheetBody').querySelectorAll('.chip').forEach(c => c.onclick = () => { listFilter = c.dataset.f; showList(); });
   $('lst').onclick = e => { const li = e.target.closest('li[data-id]'); if (li) { const p = places.find(x => x.id === li.dataset.id); map.setView([p.lat, p.lon], Math.max(map.getZoom(), 14)); showPlace(p.id); } };
-  $('exp').onclick = exportAll;
-  $('imp').onchange = importAll;
+  $('exp').onclick = backupZip;
+  $('imp').onchange = restoreBackup;
 }
 $('btnList').onclick = showList;
 
-const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
-async function exportAll() {
-  if (curTrack) await saveTrack(curTrack);
-  const out = { app: 'FeskApp', version: 2, exported: new Date().toISOString(), places: [], photos: [], tracks: tracks.filter(t => t.points.length > 1) };
-  for (const p of places) {
-    out.places.push(p);
-    for (const id of p.photos || []) { const ph = await DB.getPhoto(id).catch(() => null); if (ph) out.photos.push({ id, placeId: p.id, name: ph.name, data: await blobToData(ph.blob) }); }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' }));
-  a.download = `feskapp-${new Date().toLocaleDateString('sv-SE')}.json`;
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  toast(`Exporterade ${out.places.length} platser, ${out.photos.length} bilder och ${out.tracks.length} rutter`);
-}
-async function importAll(e) {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+// ---------- Backup: allt i en zip-fil ----------
+// feskapp-data.json (platser, rutter, inställningar och en lista över media), media/ (bilder och videor i originalformat)
+// och app/ (en kopia av appens filer). Återställning tar zip-filen, eller en äldre .json-export.
+const APP_FILES = ['index.html', 'style.css', 'app.js', 'zip.js', 'config.js', 'supa.js', 'account.js', 'db.js', 'sync.js', 'exif.js',
+  'manifest.json', 'icon.svg', 'sw.js', 'admin.html', 'admin.js', 'README.md'];
+const README = `FeskApp – backup
+
+feskapp-data.json  Platser, rutter och inställningar (läsbar JSON).
+media/             Bilder och videor, namngivna efter sitt id i feskapp-data.json.
+app/               En kopia av appens filer när backupen gjordes.
+
+Återställ: öppna FeskApp, tryck Platser och sedan Återställ backup, och välj zip-filen.
+Det som redan finns på enheten i samma eller nyare version skrivs inte över.
+`;
+let backupBusy = false;
+const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace('.', ',') + ' MB';
+
+async function backupZip() {
+  if (backupBusy) return; backupBusy = true;
   try {
-    const data = JSON.parse(await f.text());
+    toast('Skapar backup …', 60000);
+    if (curTrack) await saveTrack(curTrack);
+    const clean = ({ _s, blob, ...r }) => r;
+    const files = [], media = [];
+    for (const m of await DB.all('photos')) {
+      if (!m.blob) continue;
+      const file = `media/${m.id}.${MIME_EXT[m.blob.type] || extOf(m.name) || 'bin'}`;
+      media.push({ id: m.id, placeId: m.placeId, name: m.name || '', type: m.blob.type || '', size: m.blob.size, updated: m.updated, file });
+      files.push({ name: file, blob: m.blob });
+    }
+    const { track, ...set } = settings;
+    const data = { app: 'FeskApp', format: 'backup', version: 3, exported: new Date().toISOString(),
+      settings: { settings: set, trackN: store.get('trackN', null) },
+      places: (await DB.all('places')).map(clean), tracks: (await DB.all('tracks')).filter(t => t.points.length > 1).map(clean), media };
+    files.unshift({ name: 'feskapp-data.json', blob: new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }) },
+                  { name: 'LÄS MIG.txt', blob: new Blob([README], { type: 'text/plain' }) });
+    for (const f of APP_FILES) {
+      try { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) files.push({ name: 'app/' + f, blob: await r.blob() }); } catch {}
+    }
+    const zip = await FeskZip.make(files, (i, n) => { if (i % 10 === 0) toast(`Skapar backup … ${Math.round(i / n * 100)} %`, 60000); });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(zip);
+    a.download = `feskapp-backup-${new Date().toLocaleDateString('sv-SE')}.zip`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    const nv = media.filter(m => /^video\//.test(m.type)).length;
+    toast(`Backup klar (${mb(zip.size)}): ${data.places.length} platser, ${data.tracks.length} rutter, ${media.length - nv} bilder, ${nv} videor`, 6000);
+  } catch (err) { toast('Kunde inte skapa backup: ' + err.message, 6000); }
+  finally { backupBusy = false; }
+}
+
+async function restoreBackup(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || backupBusy) return;
+  backupBusy = true;
+  try {
+    toast('Läser backup …', 60000);
+    let data, getMedia;
+    if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) {
+      const z = await FeskZip.open(f);
+      const j = await z.get('feskapp-data.json');
+      if (!j) throw new Error('feskapp-data.json saknas i zip-filen');
+      data = JSON.parse(await j.text());
+      getMedia = m => z.get(m.file, m.type || EXT_MIME[extOf(m.file)] || '');
+    } else { // äldre export: en .json-fil med bilderna inbakade
+      data = JSON.parse(await f.text());
+      data.media = (data.photos || []).map(p => ({ id: p.id, placeId: p.placeId, name: p.name, data: p.data }));
+      getMedia = async m => (await fetch(m.data)).blob();
+    }
     if (!Array.isArray(data.places)) throw new Error('fel filformat');
-    for (const ph of data.photos || []) await DB.putPhoto({ id: ph.id, placeId: ph.placeId, name: ph.name, blob: await (await fetch(ph.data)).blob() });
-    for (const p of data.places) if (TYPES[p.type] && isFinite(p.lat) && isFinite(p.lon)) await DB.putPlace(p);
-    let nt = 0;
-    for (const t of data.tracks || []) if (t && t.id && Array.isArray(t.points) && t.points.length > 1 && !tracks.some(x => x.id === t.id)) { await DB.putTrack(t); tracks.push(t); drawTrack(t); nt++; }
-    await loadPlaces(); showList(); toast(`Importerade ${data.places.length} platser${nt ? ` och ${nt} rutter` : ''}`);
-  } catch (err) { toast('Kunde inte importera: ' + err.message); }
+    const n = { places: 0, tracks: 0, media: 0 };
+    for (const m of data.media || []) {
+      if (!m || !m.id) continue;
+      const blob = await getMedia(m).catch(() => null); if (!blob) continue;
+      if (await DB.restore('photos', { id: m.id, placeId: m.placeId, name: m.name, blob, updated: m.updated })) n.media++;
+    }
+    for (const p of data.places) if (p && p.id && TYPES[p.type] && isFinite(p.lat) && isFinite(p.lon) && await DB.restore('places', p)) n.places++;
+    for (const t of data.tracks || []) if (t && t.id && Array.isArray(t.points) && t.points.length > 1 && !(curTrack && t.id === curTrack.id) && await DB.restore('tracks', t)) n.tracks++;
+    const s = data.settings && data.settings.settings;
+    if (s) {
+      const { track, follow, ...rest } = s;
+      Object.assign(settings, rest); applyLayers();
+      const tn = data.settings.trackN; if (Number.isFinite(tn)) store.set('trackN', Math.max(store.get('trackN', 0), tn));
+    }
+    await loadPlaces(); await loadTracks(); showList();
+    toast(n.places + n.tracks + n.media
+      ? `Återställde ${n.places} platser, ${n.tracks} rutter och ${n.media} bilder/videor${s ? ' samt inställningarna' : ''}`
+      : `Allt i backupen fanns redan på enheten${s ? '. Inställningarna är återställda' : ''}`, 6000);
+  } catch (err) { toast('Kunde inte återställa: ' + err.message, 6000); }
+  finally { backupBusy = false; }
 }
 
 // ---------- Rutter: spara var båten åkt, en färg per tur ----------

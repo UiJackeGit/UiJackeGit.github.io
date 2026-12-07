@@ -71,7 +71,16 @@
       const g = s.get(id);
       g.onsuccess = () => { const r = g.result; if (r && (r.updated || 1) === ver) { r.updated = ver; r._s = ver; s.put(r); } };
     }),
-    clearAll: () => Promise.all(STORES.map(st => tx(st, 'readwrite', s => s.clear()))).then(() => setTombs([])),
+    // Återställning från backup: skrivs bara om backupens version är nyare än enhetens.
+    // Får en ny ändringstid så att den synkas upp och vinner över en äldre borttagning i molnet.
+    restore: (store, rec) => tx(store, 'readonly', s => s.get(rec.id)).then(local => {
+      if (local && (local.updated || 0) >= (rec.updated || 0)) return false;
+      const { _s, ...r } = rec;
+      r.updated = Math.max(Date.now(), (local && local.updated || 0) + 1);
+      setTombs(tombs().filter(t => !(t.kind === KIND[store] && t.id === rec.id)));
+      return tx(store, 'readwrite', s => s.put(r)).then(() => { changed(store); return true; });
+    }),
+    clearAll:() => Promise.all(STORES.map(st => tx(st, 'readwrite', s => s.clear()))).then(() => setTombs([])),
     tombs, setTombs,
     onChange: fn => { changed = fn; },
   };

@@ -91,7 +91,7 @@ async function push() {
   }
   // Bilder först, så att en plats aldrig pekar på en bild som saknas i molnet
   for (const ph of (await DB.all('photos')).filter(dirty)) {
-    if (!ph.blob) continue;
+    if (!ph.blob || ph.blob.size > 50 * 1024 * 1024) continue; // för stor för lagringen i kontot – stannar på enheten
     const v = ver(ph);
     const up = await sb.storage.from('photos').upload(photoPath(user.id, ph.id), ph.blob, { upsert: true, contentType: ph.blob.type || 'image/jpeg' });
     if (up.error) throw up.error;
@@ -158,7 +158,7 @@ async function signedIn(u) {
     const unsynced = await countPending();
     openSheet('Data från ett annat konto', `
       <p>Platserna och rutterna på den här enheten hör till ett annat konto.${unsynced ? ` <b>${unsynced} ändringar har inte synkats</b> och försvinner om du byter.` : ' Allt är redan sparat i det kontot.'}</p>
-      <p class="meta">Vill du spara en kopia först: välj Avbryt, öppna Platser och tryck Exportera.</p>
+      <p class="meta">Vill du spara en kopia först: välj Avbryt, öppna Platser och tryck Ladda ner backup.</p>
       <div class="actions"><button class="btn primary" id="syUse">Visa ${u.username ? 'mina' : 'kontots'} platser</button><button class="btn" id="syNo">Avbryt och logga ut</button></div>`);
     $('syUse').onclick = async () => {
       await DB.clearAll(); ls.set('pullAt', null); ls.set('owner', u.id);
