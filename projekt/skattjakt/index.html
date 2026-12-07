@@ -82,6 +82,13 @@ textarea{min-height:76px;resize:vertical}
 .coords{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .empty{border:2px dashed var(--line);border-radius:12px;padding:16px;color:var(--mute);text-align:center}
 .code{font-family:ui-monospace,monospace;font-size:13px;min-height:110px}
+.qr{width:min(220px,70%);margin:12px 0 8px;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}.qr svg{display:block;width:100%;height:auto}
+#sign{display:none}
+@media print{body>*:not(#sign){display:none!important}body{background:#fff;color:#000;display:block}#sign{display:block}
+.sgn{text-align:center;font-family:Barlow,sans-serif;padding:10mm 8mm}.sgn h1{font:800 44pt/1.05 "Barlow Condensed",sans-serif;margin:6mm 0 4mm;color:#000}
+.sgn .big{font-size:20pt;font-weight:600;margin:0 auto 8mm}.sgn .sq{width:120mm;margin:0 auto 8mm;border:3px solid #b5127a;padding:4mm;border-radius:6mm}.sgn .sq svg{display:block;width:100%;height:auto}
+.sgn p{font-size:14pt;max-width:150mm;margin:0 auto 4mm}.sgn .lnk{font-size:11pt;word-break:break-all;color:#333}.sgn .small{font-size:11pt;color:#444}
+@page{size:A4;margin:12mm}}
 .msg{padding:10px 12px;border-radius:10px;margin:10px 0;font-weight:600}
 .msg.bad{background:light-dark(#fde7e7,#3a1717);color:light-dark(#a11,#ff9b9b)}
 .msg.good{background:light-dark(#e3f4e1,#15301a);color:var(--ok)}
@@ -111,6 +118,7 @@ textarea{min-height:76px;resize:vertical}
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -149,6 +157,17 @@ async function publish(h){
 }
 const clean=o=>({name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),treasureImg:okImg(o.treasureImg),
   stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),img:okImg(s.img),r:Math.max(5,+s.r||30)}))});
+function qrMods(text){const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount(),m=[];for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))m.push([x,y]);return{n,m}}
+function qrSvg(text){try{const {n,m}=qrMods(text),N=n+8;return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" role="img" aria-label="QR-kod till jakten"><rect width="${N}" height="${N}" fill="#fff"/><path fill="#000" d="${m.map(([x,y])=>`M${x+4} ${y+4}h1v1h-1z`).join('')}"/></svg>`}catch(e){return ''}}
+function qrPng(text,file){const {n,m}=qrMods(text),N=n+8,k=Math.floor(1200/N),c=document.createElement('canvas');c.width=c.height=N*k;const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';m.forEach(([x,y])=>g.fillRect((x+4)*k,(y+4)*k,k,k));
+  c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)},'image/png')}
+const slug=t=>(t||'skattjakt').toLowerCase().replace(/[åä]/g,'a').replace(/ö/g,'o').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'skattjakt';
+function printSign(h){const el=$('#sign');
+  el.innerHTML=`<div class="sgn"><svg width="70" height="62" viewBox="0 0 26 23" aria-hidden="true"><path d="M13 2 L24 21 H2 Z" fill="none" stroke="#b5127a" stroke-width="2.4"/></svg>
+  <h1>${esc(h.name)}</h1><p class="big">Skanna koden med mobilkameran och hitta skatten!</p><div class="sq">${qrSvg(linkOf(h))}</div>
+  ${h.intro?`<p>${esc(h.intro)}</p>`:''}<p class="lnk">${esc(linkOf(h))}</p><p class="small">Ingen app behövs – det öppnas i webbläsaren. Slå på platstjänster (GPS).</p></div>`;
+  setTimeout(()=>{try{window.print()}catch(e){}},150)}
 let syncT=null;
 function scheduleSync(){const h=S.hunt;if(!h||!h.cloudId||!h.editKey)return;clearTimeout(syncT);$('#crumb').textContent='· Sparar…';
   syncT=setTimeout(()=>publish(h).then(()=>{if(S.hunt===h)$('#crumb').textContent='· Sparad'},()=>{if(S.hunt===h)$('#crumb').textContent='· Kunde inte spara – försöker igen vid nästa ändring'}),1200)}
@@ -250,6 +269,8 @@ function renderHome(){
     const tag=h.player?' · från länk':h.cloudId?' · delad':h.sample?' · exempeljakt':'';
     const shareBox=S.share!==h.id?'':h.cloudId&&!S.shareMsg?`<label for="sl">Länk till jakten – skicka till spelarna</label><input id="sl" readonly value="${esc(linkOf(h))}">
       <div class="row" style="margin-top:8px"><button class="btn sm pri" data-copy>Kopiera länk</button>${navigator.share?'<button class="btn sm" data-native>Skicka…</button>':''}<a class="btn sm" style="display:inline-grid;place-items:center;text-decoration:none" href="${esc(linkOf(h))}" target="_blank" rel="noopener">Öppna</a><span class="tag" id="cpd"></span></div>
+      <div class="qr">${window.qrcode?qrSvg(linkOf(h)):''}</div>
+      ${window.qrcode?'<div class="row"><button class="btn sm" data-qrpng>Spara QR-bild</button><button class="btn sm" data-sign>Skriv ut skylt</button></div>':''}
       <p class="tag">Spelarna behöver ingen app eller inloggning. Ändringar du gör sparas automatiskt till länken.</p>`:`<div class="msg ${/Kunde/.test(S.shareMsg)?'bad':'good'}">${esc(S.shareMsg||'Publicerar…')}</div>`;
     return `<article class="hunt"><h3>${esc(h.name||'Namnlös jakt')}</h3><div class="meta">${esc(st+tag)}</div>
     <div class="row"><button class="btn pri" data-play="${esc(h.id)}" ${h.stations.length?'':'disabled'}>Spela</button>${h.player?'':`<button class="btn" data-edit="${esc(h.id)}">Redigera</button>
@@ -319,6 +340,8 @@ document.addEventListener('click',e=>{
   if(d.share){if(S.share===d.share){S.share=null;renderHome();return}const h=byId(d.share);S.share=h.id;S.shareMsg='Publicerar…';renderHome();
     publish(h).then(()=>{S.shareMsg='';if(S.view==='home')renderHome()},()=>{S.shareMsg='Kunde inte publicera. Kontrollera nätet och försök igen.';if(S.view==='home')renderHome()});return}
   if('copy' in d){const v=$('#sl').value;navigator.clipboard?.writeText(v).then(()=>$('#cpd').textContent='Kopierad!',()=>{$('#sl').select();$('#cpd').textContent='Markerad – kopiera manuellt.'});return}
+  if('qrpng' in d){const h=byId(S.share);qrPng(linkOf(h),'qr-'+slug(h.name)+'.png');return}
+  if('sign' in d){printSign(byId(S.share));return}
   if('native' in d){const h=byId(S.share);navigator.share({title:h.name,text:'Hitta skatten! '+h.name,url:linkOf(h)}).catch(()=>{});return}
   if(d.del){if(S.delAsk!==d.del){S.delAsk=d.del;renderHome();return}const dh=byId(d.del);if(dh?.cloudId&&dh.editKey)api('rpc/delete_hunt',{p_id:dh.cloudId,p_key:dh.editKey}).catch(()=>{});hunts=hunts.filter(x=>x.id!==d.del);delete prog[d.del];persist();save(PKEY,prog);S.delAsk=null;renderHome();return}
   if(d.sel!==undefined){const i=+d.sel;S.sel=S.sel===i?-1:i;render();if(S.sel>=0&&map)map.panTo([S.hunt.stations[i].lat,S.hunt.stations[i].lng]);return}
@@ -379,5 +402,6 @@ async function openLink(){
 openLink();
 }
 </script>
+<div id="sign"></div>
 </body>
 </html>
