@@ -1,0 +1,103 @@
+/* FeskApp – sjökortsfärger: kartgult land, vitblått vatten, sjökortsmagenta för faror */
+:root{
+  --ink:#10233a; --paper:#ffffff; --muted:#5b6b7c; --line:#d8e1ea;
+  --navy:#0f2a44; --sea:#d6ecf7; --land:#f3e2a0;
+  --hazard:#c2187a; --spot:#0b7fa8; --catch:#e0631b;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--sea);overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Topp: namn + exakt position i sjöfartsformat */
+.top{position:fixed;inset:0 0 auto 0;z-index:1000;display:flex;align-items:center;gap:12px;justify-content:space-between;
+  padding:calc(8px + var(--safe-t)) 14px 8px;background:var(--navy);color:#fff;box-shadow:0 2px 10px #0004}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px;letter-spacing:.2px}
+.brand svg{width:28px;height:28px;color:var(--land)}
+.pos{display:grid;grid-template-columns:auto auto;column-gap:12px;text-align:right;font-variant-numeric:tabular-nums;line-height:1.25}
+.coord{font-weight:600;white-space:nowrap}
+.nav{grid-column:1/-1;font-size:13px;color:#cfe0ee;white-space:nowrap}
+.nav b{color:#fff}
+#acc{margin-left:6px}
+.pos{margin-left:auto}
+.acct{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:52px;min-height:44px;border:0;border-radius:10px;background:#ffffff14;color:#fff;cursor:pointer;font-size:11px;font-weight:600;padding:4px 6px}
+.acct svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2}
+.acct span{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct.in{background:var(--land);color:var(--navy)}
+.err{color:var(--hazard);font-size:14px;margin:8px 0 0;min-height:1em}
+.note{background:#fff4d6;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.tabs{display:flex;gap:6px;margin-bottom:6px}
+.linkbtn{background:none;border:0;padding:0;color:var(--spot);text-decoration:underline;cursor:pointer;font-size:14px}
+
+#map{position:fixed;inset:0;z-index:1}
+.leaflet-top{top:calc(64px + var(--safe-t))}
+.leaflet-control-attribution{font-size:11px}
+
+#crosshair{position:fixed;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:900;color:var(--hazard);pointer-events:none;filter:drop-shadow(0 0 2px #fff)}
+
+/* Verktygsknappar */
+.fabs{position:fixed;right:12px;bottom:calc(34px + var(--safe-b));z-index:1000;display:flex;flex-direction:column;gap:10px}
+.fab{width:64px;min-height:60px;border:0;border-radius:16px;background:var(--paper);color:var(--navy);box-shadow:0 3px 12px #0003;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font-size:11px;font-weight:600;padding:6px 2px}
+.fab svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;fill:currentColor;stroke-linecap:round}
+.fab svg path,.fab svg circle[fill=none]{fill:none}
+.fab.accent{background:var(--catch);color:#fff}
+.fab.on{background:var(--navy);color:#fff}
+.fab:focus-visible,.btn:focus-visible,.x:focus-visible{outline:3px solid var(--hazard);outline-offset:2px}
+
+.placebar{position:fixed;left:12px;right:88px;bottom:calc(34px + var(--safe-b));z-index:1000;background:var(--paper);border-radius:16px;padding:12px;box-shadow:0 3px 14px #0003}
+.placebar>span{display:block;font-size:14px;color:var(--muted);margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.danger{color:var(--hazard);border-color:#f0c4dc}
+.btn.ghost{background:#f4f7fa}
+
+/* Bottenark för formulär, detaljer, lista */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:1100;max-height:78vh;display:flex;flex-direction:column;background:var(--paper);
+  border-radius:20px 20px 0 0;box-shadow:0 -6px 24px #0004;padding-bottom:var(--safe-b)}
+@media(min-width:760px){.sheet{left:auto;right:96px;bottom:16px;width:420px;border-radius:20px;max-height:calc(100vh - 110px)}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+.sheet-head h2{margin:0;font-size:20px}
+.x{width:44px;height:44px;border:0;background:none;font-size:28px;cursor:pointer;color:var(--muted)}
+.sheet-body{overflow:auto;padding:4px 16px 18px}
+label.f{display:block;margin:10px 0 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.inp{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+textarea.inp{min-height:76px;resize:vertical}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.types label{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:2px solid var(--line);border-radius:12px;cursor:pointer;font-size:13px;font-weight:600;text-align:center}
+.types input{position:absolute;opacity:0}
+.types label:has(input:checked){border-color:var(--navy);background:#eef4fa}
+.types label:has(input:focus-visible){outline:3px solid var(--hazard)}
+.meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.thumbs{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 0}
+.thumbs figure{margin:0;flex:none;position:relative;scroll-snap-align:start}
+.thumbs img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;cursor:zoom-in}
+.thumbs button{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:#000a;color:#fff;cursor:pointer}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.list li:hover{background:#f6f9fb}
+.list .t{flex:1}
+.list .t b{display:block}
+.list .d{font-size:13px;color:var(--muted);white-space:nowrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:14px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.empty{color:var(--muted);text-align:center;padding:24px 8px}
+.dot{width:14px;height:14px;border-radius:50%;flex:none}
+.big img{width:100%;border-radius:12px}
+
+/* Kartsymboler */
+.pin{width:34px;height:42px}
+.pin svg{width:34px;height:42px;filter:drop-shadow(0 2px 2px #0005)}
+.me{width:22px;height:22px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e855,0 2px 6px #0006}
+.me-arrow{position:absolute;left:50%;top:-14px;width:0;height:0;margin-left:-6px;border:6px solid transparent;border-bottom:10px solid #1a73e8}
+
+.toast{position:fixed;left:50%;top:calc(76px + var(--safe-t));transform:translateX(-50%);z-index:1200;background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw;box-shadow:0 4px 14px #0004}
+.disclaimer{position:fixed;left:8px;bottom:calc(4px + var(--safe-b));z-index:999;margin:0;font-size:11px;color:var(--ink);background:#ffffffcc;padding:2px 6px;border-radius:6px}
+@media(max-width:420px){.pos{grid-template-columns:auto}.coord{font-size:13px}.brand span{display:none}}
