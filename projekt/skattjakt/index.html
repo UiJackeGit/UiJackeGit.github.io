@@ -101,6 +101,10 @@ textarea{min-height:76px;resize:vertical}
 .qbox{background:var(--card);border:2px solid var(--mag);border-radius:14px;padding:16px;margin:14px 0}
 .qbox h3{font-size:26px;margin-bottom:6px}
 .treasure{text-align:center;padding:24px 8px}
+.pic{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:12px;margin:8px 0 10px;background:var(--line)}
+.imgbox{display:flex;gap:10px;align-items:flex-end;margin-bottom:8px}.imgbox img{width:120px;height:90px;object-fit:cover;border-radius:10px;border:1.5px solid var(--line)}
+.upl{display:inline-grid;place-items:center}.vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.vh:focus-visible+.tag{outline:3px solid var(--org)}
 .treasure svg{width:min(240px,70%);height:auto;animation:pop .8s ease}
 @keyframes pop{from{transform:scale(.4) rotate(-8deg);opacity:0}to{transform:none;opacity:1}}
 .treasure h2{font-size:clamp(34px,7vw,48px);color:var(--mag);margin:12px 0}
@@ -122,13 +126,29 @@ async function api(path,body){
   const r=await fetch(SB+'/rest/v1/'+path,{method:body?'POST':'GET',headers:{apikey:SBKEY,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
   if(!r.ok)throw new Error('HTTP '+r.status);return r.json();
 }
-const payload=h=>({name:h.name,intro:h.intro,treasure:h.treasure,stations:h.stations});
+const payload=h=>({name:h.name,intro:h.intro,treasure:h.treasure,treasureImg:h.treasureImg||'',stations:h.stations});
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqdm9ueXlycHlzZ3JtdnV4dGpnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NTc5NjUsImV4cCI6MjExMjIzMzk2NX0.iacge-1Cst_OUO6KGyCoWyppLlskwwVdySlT0CgrOC4';
+const IMGBASE=SB+'/storage/v1/object/public/bilder/';
+const okImg=u=>typeof u==='string'&&u.startsWith(IMGBASE)&&/^[a-z0-9]{8,40}\.(jpg|png|webp)$/.test(u.slice(IMGBASE.length))?u:'';
+async function shrink(file){
+  let src;try{src=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){src=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)})}
+  const w=src.width,h=src.height,k=Math.min(1,1600/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('Bilden gick inte att läsa')),'image/jpeg',.82));
+}
+async function uploadImg(file){
+  const blob=await shrink(file);const name=(crypto.randomUUID?crypto.randomUUID():uid()+uid()+uid()).replace(/-/g,'').toLowerCase()+'.jpg';
+  const r=await fetch(SB+'/storage/v1/object/bilder/'+name,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+ANON,'Content-Type':'image/jpeg','x-upsert':'false'},body:blob});
+  if(!r.ok)throw new Error('HTTP '+r.status);return IMGBASE+name;
+}
+const imgField=(id,url,label)=>`<label for="${id}">${label} <span class="tag">(valfri)</span></label>
+  ${okImg(url)?`<div class="imgbox"><img src="${esc(url)}" alt=""><button type="button" class="btn sm danger" data-rmimg="${id}">Ta bort bild</button></div>`:''}
+  <label class="btn sm upl" for="${id}">${okImg(url)?'Byt bild':'Välj eller ta foto'}</label><input type="file" id="${id}" class="vh" accept="image/*" data-img="${id}"><span class="tag" id="${id}_st"></span>`;
 async function publish(h){
   if(h.cloudId&&h.editKey){const ok=await api('rpc/update_hunt',{p_id:h.cloudId,p_key:h.editKey,p_data:payload(h)});if(!ok)throw new Error('Nyckeln stämmer inte');return}
   const [row]=await api('rpc/create_hunt',{p_data:payload(h)});h.cloudId=row.id;h.editKey=row.edit_key;save(KEY,hunts);
 }
-const clean=o=>({name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),
-  stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),r:Math.max(5,+s.r||30)}))});
+const clean=o=>({name:String(o.name||'Skattjakt').slice(0,80),intro:String(o.intro||''),treasure:String(o.treasure||''),treasureImg:okImg(o.treasureImg),
+  stations:(Array.isArray(o.stations)?o.stations:[]).filter(s=>isFinite(s.lat)&&isFinite(s.lng)).map(s=>({lat:+s.lat,lng:+s.lng,q:String(s.q||''),a:String(s.a||''),hint:String(s.hint||''),img:okImg(s.img),r:Math.max(5,+s.r||30)}))});
 let syncT=null;
 function scheduleSync(){const h=S.hunt;if(!h||!h.cloudId||!h.editKey)return;clearTimeout(syncT);$('#crumb').textContent='· Sparar…';
   syncT=setTimeout(()=>publish(h).then(()=>{if(S.hunt===h)$('#crumb').textContent='· Sparad'},()=>{if(S.hunt===h)$('#crumb').textContent='· Kunde inte spara – försöker igen vid nästa ändring'}),1200)}
@@ -251,6 +271,7 @@ function renderEdit(){
     <label for="f_a">Godkända svar <span class="tag">(separera med komma)</span></label><input id="f_a" data-f="a" value="${esc(s.a)}" autocomplete="off">
     <label for="f_h">Ledtråd <span class="tag">(valfri)</span></label><input id="f_h" data-f="hint" value="${esc(s.hint)}">
     <label for="f_r">Hur nära måste man vara? <span class="tag">(meter)</span></label><input id="f_r" data-f="r" type="number" min="5" max="500" inputmode="numeric" value="${esc(s.r)}">
+    ${imgField('f_img',s.img,'Bild vid frågan')}
     <div class="row" style="margin-top:12px"><button class="btn sm" data-mv="-1" ${i===0?'disabled':''}>Flytta upp</button><button class="btn sm" data-mv="1" ${i===n-1?'disabled':''}>Flytta ner</button>
     <button class="btn sm" data-here>Min position</button><button class="btn sm danger" data-rm>Ta bort</button></div></div>`:''}</div>`}).join('');
   $('#panel').innerHTML=`<label for="h_n" style="margin-top:0">Jaktens namn</label><input id="h_n" data-h="name" value="${esc(h.name)}">
@@ -259,6 +280,7 @@ function renderEdit(){
   ${list||'<div class="empty">Tryck på kartan för att sätta ut kontroll 1.</div>'}
   <label for="addC">Lägg till med koordinater</label><div class="row"><input id="addC" placeholder="59.3251, 18.0707" style="flex:1 1 180px"><button class="btn sm" id="addCB">Lägg till</button></div>
   <label for="h_t">Skattens meddelande</label><textarea id="h_t" data-h="treasure">${esc(h.treasure)}</textarea>
+  ${imgField('h_img',h.treasureImg,'Bild på skatten')}
   <div class="row" style="margin-top:18px"><button class="btn pri" id="doneEdit">Klar</button><button class="btn" id="tryIt" ${n?'':'disabled'}>Provspela</button></div>`;
 }
 
@@ -268,7 +290,7 @@ function renderPlay(){
   if(p.done){
     $('#mapNote').textContent='';
     $('#panel').innerHTML=`<div class="treasure"><svg viewBox="0 0 200 150" aria-label="Skattkista"><ellipse cx="100" cy="138" rx="80" ry="9" fill="#0002"/><rect x="30" y="66" width="140" height="68" rx="8" fill="#8a4b1f"/><rect x="30" y="66" width="140" height="12" fill="#6d3a16"/><path d="M30 66 Q100 4 170 66 Z" fill="#a55a24"/><circle cx="70" cy="58" r="9" fill="#f6c431"/><circle cx="96" cy="50" r="10" fill="#ffd84d"/><circle cx="124" cy="57" r="9" fill="#f6c431"/><rect x="88" y="78" width="24" height="26" rx="4" fill="#f6c431"/><rect x="96" y="66" width="8" height="68" fill="#f6c431" opacity=".6"/></svg>
-    <h2>Skatten hittad!</h2><p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
+    <h2>Skatten hittad!</h2>${okImg(h.treasureImg)?`<img class="pic" src="${esc(h.treasureImg)}" alt="Skatten">`:''}<p style="font-size:18px">${esc(h.treasure||'Bra jobbat!')}</p><div class="prog" style="justify-content:center">${dots}</div>
     <div class="row" style="justify-content:center;margin-top:14px"><button class="btn" id="restart">Spela igen</button><button class="btn pri" id="toHome">Mina jakter</button></div></div>`;
     return;
   }
@@ -279,7 +301,7 @@ function renderPlay(){
   $('#panel').innerHTML=`<h2 style="font-size:clamp(30px,5vw,40px)">${esc(h.name)}</h2><div class="prog" aria-label="Framsteg">${dots}</div>
   ${p.idx===0&&!S.pos?`<p class="lead">${esc(h.intro)}</p>`:''}
   <div class="nav"><div class="compass" aria-hidden="true"><b>N</b>${arrow}</div><div><div class="tag">Till kontroll ${p.idx+1} av ${n}</div><div class="dist">${d!==null?fmtD(d):'–'}</div><div class="tag">${here?'Du är framme!':d!==null?`Kom inom ${t.r||30} m för att låsa upp frågan`:'Väntar på din position'}</div></div></div>
-  ${here?`<form class="qbox" id="ansF"><h3>Kontroll ${p.idx+1}</h3><p>${esc(t.q)||'(Ingen fråga – tryck Svara)'}</p>
+  ${here?`<form class="qbox" id="ansF"><h3>Kontroll ${p.idx+1}</h3>${okImg(t.img)?`<img class="pic" src="${esc(t.img)}" alt="Bild till frågan">`:''}<p>${esc(t.q)||'(Ingen fråga – tryck Svara)'}</p>
     <label for="ans">Ditt svar</label><input id="ans" autocomplete="off" autocapitalize="off" enterkeyhint="send">
     ${S.wrong?`<div class="msg bad">${esc(S.wrong)}</div>`:''}${S.hint&&t.hint?`<div class="msg good">Ledtråd: ${esc(t.hint)}</div>`:''}
     <div class="row" style="margin-top:10px"><button class="btn pri">Svara</button>${t.hint&&!S.hint?'<button type="button" class="btn" id="hintB">Visa ledtråd</button>':''}</div></form>`:''}
@@ -301,6 +323,7 @@ document.addEventListener('click',e=>{
   if(d.del){if(S.delAsk!==d.del){S.delAsk=d.del;renderHome();return}const dh=byId(d.del);if(dh?.cloudId&&dh.editKey)api('rpc/delete_hunt',{p_id:dh.cloudId,p_key:dh.editKey}).catch(()=>{});hunts=hunts.filter(x=>x.id!==d.del);delete prog[d.del];persist();save(PKEY,prog);S.delAsk=null;renderHome();return}
   if(d.sel!==undefined){const i=+d.sel;S.sel=S.sel===i?-1:i;render();if(S.sel>=0&&map)map.panTo([S.hunt.stations[i].lat,S.hunt.stations[i].lng]);return}
   if(d.mv){const st=S.hunt.stations,i=S.sel,j=i+(+d.mv);[st[i],st[j]]=[st[j],st[i]];S.sel=j;persist();render();return}
+  if(d.rmimg){if(d.rmimg==='h_img')S.hunt.treasureImg='';else S.hunt.stations[S.sel].img='';persist();render();return}
   if('rm' in d){S.hunt.stations.splice(S.sel,1);S.sel=-1;persist();render();return}
   if('here' in d){const s=S.hunt.stations[S.sel];b.textContent='Hämtar…';onceGPS(ll=>{if(ll){Object.assign(s,ll);persist();render();map.panTo([ll.lat,ll.lng])}else b.textContent='GPS ej tillgänglig'});return}
   if(b.id==='addCB'){const m=$('#addC').value.match(/(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)/);if(!m){$('#addC').value='';$('#addC').placeholder='Skriv t.ex. 59.3251, 18.0707';return}
@@ -317,6 +340,12 @@ document.addEventListener('submit',e=>{
   if(!t.a.trim()||correct(v,t.a)){S.wrong='';S.hint=false;if(p.idx>=h.stations.length-1)p.done=true;else p.idx++;save(PKEY,prog);render();
     if(!p.done){const nx=h.stations[p.idx];fit([[t.lat,t.lng],[nx.lat,nx.lng]])}}
   else{S.wrong=v.trim()?'Inte riktigt – försök igen!':'Skriv ett svar först.';renderPlay();setTimeout(()=>$('#ans')?.focus(),20)}
+});
+document.addEventListener('change',async e=>{
+  const el=e.target;if(!el.dataset.img||S.view!=='edit'||!el.files?.[0])return;
+  const h=S.hunt,i=S.sel,id=el.dataset.img,st=$('#'+id+'_st');st.textContent='Laddar upp…';
+  try{const url=await uploadImg(el.files[0]);if(id==='h_img')h.treasureImg=url;else if(h.stations[i])h.stations[i].img=url;persist();if(S.hunt===h)render()}
+  catch(err){if(st)st.textContent='Uppladdningen misslyckades. Kontrollera nätet och försök igen.'}
 });
 document.addEventListener('input',e=>{
   const el=e.target;if(S.view!=='edit')return;
