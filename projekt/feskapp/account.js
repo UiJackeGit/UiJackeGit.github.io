@@ -12,6 +12,7 @@ function setMe(u) {
   b.classList.toggle('in', !!u);
   $('acctName').textContent = u ? u.username : 'Logga in';
   b.setAttribute('aria-label', u ? `Konto: ${u.username}` : 'Logga in');
+  if (window.FeskSync) u ? FeskSync.signedIn(u) : FeskSync.signedOut();
 }
 async function refresh() {
   const p = await profile();
@@ -106,7 +107,10 @@ function showProfile() {
       <button class="btn" id="pOut">Logga ut</button>
       <button class="btn danger" id="pDel">Ta bort konto</button>
     </div>
-    <p class="meta">Platser och bilder sparas än så länge på den här enheten och följer inte med kontot.</p>`);
+    <p class="meta" data-sync-status></p>
+    <div class="actions"><button class="btn" id="pSync">Synka nu</button></div>`);
+  FeskSync.renderStatus();
+  $('pSync').onclick = () => FeskSync.run();
   bind('uf', async f => { await must(sb.rpc('set_username', { name: f.username.value.trim() })); await refresh(); toast('Användarnamnet är sparat'); showProfile(); });
   $('pChange').onclick = () => showChangePassword(false);
   $('pOut').onclick = async () => { await sb.auth.signOut(); setMe(null); closeSheet(); toast('Du är utloggad'); };
@@ -144,7 +148,7 @@ function showChangePassword(mode) {
 
 function showDelete() {
   openSheet('Ta bort konto?', `
-    <p>Kontot <b>${esc(me.username)}</b> tas bort för gott. Platserna på den här enheten ligger kvar.</p>
+    <p>Kontot <b>${esc(me.username)}</b> tas bort för gott, med alla platser, rutter och bilder som sparats i kontot. Det som finns på den här enheten ligger kvar.</p>
     <form id="df">
       <input type="text" name="username" value="${esc(me.email)}" autocomplete="username" hidden>
       <label class="f" for="dPw">Bekräfta med ditt lösenord</label>
@@ -156,7 +160,9 @@ function showDelete() {
   bind('df', async f => {
     const { error } = await sb.auth.signInWithPassword({ email: me.email, password: f.password.value });
     if (error) throw new Error('Lösenordet stämmer inte.');
+    await FeskSync.deleteCloudPhotos();
     await must(sb.rpc('delete_my_account'));
+    FeskSync.forgetOwner();
     await sb.auth.signOut({ scope: 'local' }); setMe(null); closeSheet(); toast('Kontot är borttaget');
   });
 }

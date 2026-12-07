@@ -249,7 +249,7 @@ function editPlace(p, isNew, pendingFiles = []) {
 }
 
 function confirmDelete(p) {
-  openSheet('Ta bort markering?', `<p>${esc(p.name || TYPES[p.type].label)} och dess bilder tas bort från den här enheten.</p>
+  openSheet('Ta bort markering?', `<p>${esc(p.name || TYPES[p.type].label)} och dess bilder tas bort${window.FeskSync && FeskSync.user ? ', även från ditt konto' : ''}.</p>
     <div class="actions"><button class="btn danger" id="delYes">Ta bort</button><button class="btn" id="delNo">Avbryt</button></div>`);
   $('delNo').onclick = () => showPlace(p.id);
   $('delYes').onclick = async () => {
@@ -358,7 +358,8 @@ function showList() {
     <div class="chips">${chips}</div>
     <ul class="list" id="lst"></ul>
     <div class="actions"><button class="btn" id="exp">Exportera</button><label class="btn" style="display:inline-flex;align-items:center">Importera<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
-    <p class="meta">Platser, bilder och rutter sparas bara på den här enheten. Exportera för säkerhetskopia eller för att flytta till en annan enhet.</p>`);
+    <p class="meta" data-sync-status></p>`);
+  if (window.FeskSync) FeskSync.renderStatus();
   const draw = () => {
     const q = listQuery.toLowerCase();
     const rows = places
@@ -427,6 +428,7 @@ function drawTrack(t) {
 }
 async function loadTracks() {
   try { tracks = await DB.allTracks(); } catch { tracks = []; }
+  if (curTrack) { tracks = tracks.filter(t => t.id !== curTrack.id); tracks.push(curTrack); } // pågående tur behålls som den är
   trackLines.forEach(l => map.removeLayer(l)); trackLines.clear();
   tracks.forEach(drawTrack);
 }
@@ -560,6 +562,7 @@ $('btnLayers').onclick = () => {
 };
 
 window.FeskUI = { openSheet, closeSheet, toast, esc };
+window.FeskApp = { reloadPlaces: loadPlaces, reloadTracks: loadTracks };
 loadPlaces();
 loadTracks().then(() => { if (settings.track) startRecording(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
