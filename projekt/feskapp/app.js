@@ -36,8 +36,9 @@ function distBearing(a, b) { // nautiska mil + kurs
 const localNow = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
 // ---------- Karta och lager ----------
+const TABY = [[59.435, 18.105], 13]; // startläge: Täby, Stora Värtan
 const map = L.map('map', { zoomControl: true, attributionControl: true })
-  .setView(store.get('view', [59.33, 18.55]), store.get('zoom', 10));
+  .setView(...(store.get('start', 0) < 1 ? (store.set('start', 1), TABY) : [store.get('view', TABY[0]), store.get('zoom', TABY[1])]));
 map.on('moveend', () => { const c = map.getCenter(); store.set('view', [c.lat, c.lng]); store.set('zoom', map.getZoom()); });
 L.control.scale({ metric: true, imperial: false }).addTo(map);
 
@@ -46,10 +47,12 @@ const BASES = {
   sat: { label: 'Flygfoto (Esri)', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Bild © Esri, Maxar, Earthstar Geographics' }) },
 };
 const seamarks = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', { maxZoom: 18, opacity: 1, attribution: 'Sjömärken © OpenSeaMap' });
+const depth = L.tileLayer.wms('https://ows.emodnet-bathymetry.eu/wms', { layers: 'emodnet:mean_multicolour', format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.55, attribution: 'Djup © EMODnet Bathymetry' });
 let svvLayer = null;
-const settings = Object.assign({ base: 'osm', seamarks: true, svvUrl: '', svvLayers: '', svvOn: false, follow: true, track: false, showTracks: true }, store.get('settings', {}));
+const settings = Object.assign({ base: 'osm', seamarks: true, depth: false, svvUrl: '', svvLayers: '', svvOn: false, follow: true, track: false, showTracks: true }, store.get('settings', {}));
 function applyLayers() {
   Object.entries(BASES).forEach(([k, b]) => k === settings.base ? b.layer.addTo(map) : map.removeLayer(b.layer));
+  settings.depth ? depth.addTo(map) : map.removeLayer(depth);
   settings.seamarks ? seamarks.addTo(map) : map.removeLayer(seamarks);
   if (svvLayer) { map.removeLayer(svvLayer); svvLayer = null; }
   if (settings.svvOn && settings.svvUrl && settings.svvLayers) {
@@ -639,6 +642,8 @@ $('btnLayers').onclick = () => {
   openSheet('Kartlager', `
     ${Object.entries(BASES).map(([k, b]) => `<label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px"><input type="radio" name="base" value="${k}" ${settings.base === k ? 'checked' : ''}> ${b.label}</label>`).join('')}
     <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="lySea" ${settings.seamarks ? 'checked' : ''}> Sjömärken, fyrar och prickar (OpenSeaMap)</label>
+    <label class="f" style="display:flex;gap:10px;align-items:center;color:var(--ink);font-size:16px"><input type="checkbox" id="lyDep" ${settings.depth ? 'checked' : ''}> Djup (EMODnet, grovt – inte för navigering)</label>
+    <div class="actions"><button class="btn" id="lyTaby">Gå till Täby</button></div>
     <h3 style="margin:18px 0 4px;font-size:16px">Sjöfartsverkets sjökort (WMS)</h3>
     <p class="meta">Kräver avtal med Sjöfartsverket för publik visning. Fyll i adress och lagernamn från ert avtal.</p>
     <label class="f" for="lyUrl">WMS-adress</label><input class="inp" id="lyUrl" value="${esc(settings.svvUrl)}" placeholder="https://…/wms">
@@ -648,9 +653,11 @@ $('btnLayers').onclick = () => {
   $('lyOk').onclick = () => {
     settings.base = document.querySelector('input[name=base]:checked').value;
     settings.seamarks = $('lySea').checked;
+    settings.depth = $('lyDep').checked;
     settings.svvUrl = $('lyUrl').value.trim(); settings.svvLayers = $('lyLay').value.trim(); settings.svvOn = $('lySvv').checked;
     applyLayers(); closeSheet();
   };
+  $('lyTaby').onclick = () => { settings.follow = false; btnLocate.classList.remove('on'); map.setView(...TABY); closeSheet(); };
 };
 
 window.FeskUI = { openSheet, closeSheet, toast, esc };
