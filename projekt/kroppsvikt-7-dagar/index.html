@@ -134,6 +134,14 @@ const VIDEO='https://youtu.be/IUQpPzAs-c8';
 const LV=[{n:'I',sets:3,rest:120},{n:'II',sets:4,rest:90},{n:'III',sets:5,rest:60}];
 // typ: r = repetitioner, t = sekunder
 const E={
+dk:{v:[['dk_g','Donkey kicks']],n:'Donkey kicks',m:'Stora sätesmuskeln',d:[12,15,20],k:'r',e:' / ben',s:['På alla fyra, händer under axlar, knän under höft','Håll knät böjt 90°','Pressa foten upp mot taket tills låret är i höjd med ryggen','Sänk utan att sätta ner knät'],t:'Ingen svank – spänn magen och rör bara benet.'},
+skb:{v:[['skb_g','Kickback med raka ben']],n:'Kickback med raka ben',m:'Säte, baksida lår',d:[10,12,15],k:'r',e:' / ben',s:['Underarmarna i mattan, höften hög','Sträck ena benet rakt bakåt','Lyft högt och kläm i sätet','Sänk tills tårna nästan nuddar'],t:'Långsamt ner, kraftfullt upp.'},
+fh:{v:[['fh_g','Fire hydrants']],n:'Fire hydrants',m:'Lilla och mellersta sätesmuskeln',d:[10,12,15],k:'r',e:' / ben',s:['På alla fyra med rak rygg','Lyft det böjda benet rakt ut åt sidan','Upp till höfthöjd, håll en sekund','Sänk kontrollerat'],t:'Höften ska inte luta – det är sidan av sätet som jobbar.'},
+lc:{v:[['lc_g','Bencirklar på alla fyra']],n:'Bencirklar på alla fyra',m:'Säte, höfter',d:[20,30,40],k:'t',e:' / ben',s:['På alla fyra','Sträck ena benet bakåt i höfthöjd','Rita långsamma cirklar med raka benet','Byt riktning halvvägs'],t:'Små, kontrollerade cirklar slår stora och slarviga.'},
+cs:{v:[['cs_g','Musslan']],n:'Musslan',m:'Mellersta sätesmuskeln, höfter',d:[12,15,20],k:'r',e:' / sida',s:['Ligg på sidan med böjda knän','Fötterna ihop','Öppna övre knät mot taket','Stäng långsamt'],t:'Bäckenet still – rulla inte bakåt.'},
+slr:{v:[['slr_g','Sidliggande benlyft']],n:'Sidliggande benlyft',m:'Höftens utsida, säte',d:[12,15,20],k:'r',e:' / sida',s:['Ligg på sidan i en rak linje','Lyft övre raka benet till ca 45°','Tårna pekar framåt','Sänk utan att vila'],t:'Benet lite bakom kroppen ger mer säte.'},
+sumo:{v:[['sumo_g','Sumoknäböj']],n:'Sumoknäböj',m:'Säte, insida lår',d:[12,15,20],k:'r',s:['Bred fotställning, tårna utåt','Sänk höften rakt ner','Knäna ut över tårna, bröstet högt','Kläm i sätet i toppen'],t:'Ju bredare ställning, desto mer insida lår.'},
+crt:{v:[['crt_g','Curtsy-utfall']],n:'Curtsy-utfall',m:'Säte, lår, höfter',d:[8,10,12],k:'r',e:' / ben',s:['Stå med händerna på höften','Kliv snett bakom det andra benet','Böj båda knäna, bålen upprätt','Tryck upp och byt sida'],t:'Håll främre knät över foten.'},
 push:{v:[['push_w','Armhävningar']],n:'Armhävningar',m:'Bröst, triceps, axlar',d:[8,10,12],k:'r',s:['Händer något bredare än axlarna','Kroppen rak från huvud till häl','Sänk bröstet, armbågar ca 45° ut','Tryck upp med spänd mage'],t:'För tungt? Gör dem på knä eller mot en bordskant.'},
 dia:{v:[['dia_w','Smala armhävningar']],n:'Smala armhävningar',m:'Triceps, inre bröst',d:[6,8,10],k:'r',s:['Händerna nära varandra under bröstet','Armbågarna längs kroppen','Sänk kontrollerat, tryck upp'],t:'Börja på knä om formen tappar.'},
 pike:{v:[['pike_w','Pike push-ups']],n:'Pike push-ups',m:'Axlar, triceps',d:[6,8,10],k:'r',s:['Stå i ett upp-och-ner-V, rumpan högt','Böj armarna och sänk huvudet mot golvet','Tryck tillbaka upp'],t:'Steget mot handstående-armhävningar.'},
@@ -187,11 +195,16 @@ const C=[
 {d:'Pass B',t:'Nedre mage',i:'Bäckenet rullar upp mot bröstet – den del de flesta missar.',x:['rcr','leg','flut','dbug','vup']},
 {d:'Pass C',t:'Sidor & rotation',i:'Sneda magmuskler och rotation, för en hel midja.',x:['spl','sdip','tw','bic','bd']}
 ];
-const MODE={week:{list:D,h1:'Calisthenics hemma – 7 dagar',p:'Veckoupplägget är hämtat från referensvideon: helkropp, överkropp, ben, vila, HIIT, core och stretch. Bara kroppsvikt, en stol och ett bord.'},core:{list:C,h1:'Core & six pack',p:'Tre magpass att lägga in 3 gånger i veckan, gärna efter vanliga passen eller på vilodagar. Byt till nästa nivå när alla set går med god form.'}};
+const G=[
+{d:'Pass A',t:'Säte på alla fyra',i:'Isolerade övningar som träffar hela sätet – kort vila, fokus på känsla.',x:['dk','skb','fh','lc']},
+{d:'Pass B',t:'Höfter & sidor',i:'Utsidan av höften och mellersta sätesmuskeln, för stabila höfter.',x:['cs','slr','fh','sumo']},
+{d:'Pass C',t:'Stående säte & ben',i:'Tyngre benövningar som bygger sätet och låren.',x:['sumo','crt','sld','gb','dk']}
+];
+const MODE={week:{list:D,h1:'Calisthenics hemma – 7 dagar',p:'Veckoupplägget är hämtat från referensvideon: helkropp, överkropp, ben, vila, HIIT, core och stretch. Bara kroppsvikt, en stol och ett bord.'},core:{list:C,h1:'Core & six pack',p:'Tre magpass att lägga in 3 gånger i veckan, gärna efter vanliga passen eller på vilodagar. Byt till nästa nivå när alla set går med god form.'},glute:{list:G,h1:'Rumpa & höfter',p:'Tre pass för säte och höfter, 2–3 gånger i veckan. Gör dem på vilodagar eller efter veckans benpass. Kläm i sätet i varje rep.'}};
 const store={get(k,f){try{const v=localStorage.getItem(k);return v==null?f:JSON.parse(v)}catch(e){return f}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const today=(new Date().getDay()+6)%7;
-let lv=store.get('kv-lvl',0),mode=store.get('kv-mode','week')==='core'?'core':'week',cur=mode==='week'?today:0,done=store.get('kv-done',{});
-const REST=()=>mode==='core'?[60,45,30][lv]:LV[lv].rest,L_=()=>MODE[mode].list,DAY=()=>L_()[cur],dkey=()=>(mode==='core'?'core-':'')+wkey();
+let lv=store.get('kv-lvl',0),mode=(m=>MODE[m]?m:'week')(store.get('kv-mode','week')),cur=mode==='week'?today:0,done=store.get('kv-done',{});
+const REST=()=>mode!=='week'?[60,45,30][lv]:LV[lv].rest,L_=()=>MODE[mode].list,DAY=()=>L_()[cur],dkey=()=>(mode==='week'?'':mode+'-')+wkey();
 const wkey=()=>{const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-today);return m.getFullYear()+'-'+(m.getMonth()+1)+'-'+m.getDate()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
@@ -203,7 +216,7 @@ function clips(v){return`<div class="clips">${v.map(([c,l])=>`<figure>${vid(c,'c
 const SIX=`<aside class="six"><h3>Så syns en six pack</h3><ul><li><b>Magträning bygger musklerna</b> – men tar inte bort fettet ovanpå. Punktförbränning fungerar inte.</li><li><b>Kosten avgör om de syns.</b> Ett litet kaloriunderskott, mycket protein och grönsaker gör mest skillnad.</li><li><b>Träna hela kroppen</b> med veckoschemat – stora muskler förbränner mest.</li><li><b>Sov 7–9 timmar</b> och ha tålamod: räkna med månader, inte veckor.</li></ul></aside>`;
 function renderLvl(){$('lvl').innerHTML=LV.map((l,i)=>`<button aria-pressed="${i===lv}" data-l="${i}">Nivå ${l.n}</button>`).join('')}
 function renderWeek(){const w=done[dkey()]||[],L=L_();$('h1').textContent=MODE[mode].h1;$('intro').textContent=MODE[mode].p;
-  $('mode').innerHTML=[['week','Veckoschema'],['core','Core & six pack']].map(([k,l])=>`<button data-m="${k}" aria-pressed="${k===mode}">${l}</button>`).join('');
+  $('mode').innerHTML=[['week','Veckoschema'],['core','Core & six pack'],['glute','Rumpa & höfter']].map(([k,l])=>`<button data-m="${k}" aria-pressed="${k===mode}">${l}</button>`).join('');
   $('week').style.gridTemplateColumns=`repeat(${L.length},minmax(0,1fr))`;
   $('week').innerHTML=L.map((d,i)=>`<button data-d="${i}" aria-current="${i===cur}" class="${w.includes(i)?'done':''}"><b>${mode==='week'?d.d+(i===today?' · idag':''):'Pass'}</b><span>${mode==='week'?i+1:'ABC'[i]}</span><small>${d.t}</small></button>`).join('')}
 function renderDay(){
